@@ -4,6 +4,7 @@ import {
   canChooseMaturity,
   investmentCycleTitle,
   investmentRecordedDate,
+  isPastInvestment,
   maturityProgress,
   pendingReinvestmentCycle,
 } from "@/lib/investments";
@@ -145,5 +146,31 @@ describe("pendingReinvestmentCycle", () => {
         null,
       ),
     ).toBeNull();
+  });
+});
+
+describe("isPastInvestment", () => {
+  const base = {
+    record_origin: "portal",
+    payout_basis: "projected",
+    offline_settlement_id: null,
+  };
+  it("keeps placements that are still running or awaiting a choice", () => {
+    expect(isPastInvestment({ ...base, status: "reserved" })).toBe(false);
+    expect(isPastInvestment({ ...base, status: "active" })).toBe(false);
+    expect(isPastInvestment({ ...base, status: "matured" })).toBe(false);
+    expect(isPastInvestment({ ...base, status: "matured" }, "requested")).toBe(false);
+    expect(isPastInvestment({ ...base, status: "matured" }, "processing")).toBe(false);
+  });
+  it("treats finished placements as past", () => {
+    expect(isPastInvestment({ ...base, status: "matured" }, "fulfilled")).toBe(true);
+    expect(
+      isPastInvestment({ ...base, status: "matured", payout_basis: "reported_paid" }),
+    ).toBe(true);
+    expect(
+      isPastInvestment({ ...base, status: "matured", offline_settlement_id: "settle-1" }),
+    ).toBe(true);
+    expect(isPastInvestment({ ...base, status: "rejected" })).toBe(true);
+    expect(isPastInvestment({ ...base, status: "expired" })).toBe(true);
   });
 });

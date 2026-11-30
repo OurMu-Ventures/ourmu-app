@@ -43,6 +43,19 @@ export function canChooseMaturity(
   );
 }
 
+// A past placement is finished from the partner's side: it matured and was
+// paid out, reinvested or settled offline, or it never went ahead (rejected
+// or expired). Placements still awaiting a maturity choice are not past.
+export function isPastInvestment(
+  investment: Parameters<typeof canChooseMaturity>[0],
+  instructionStatus?: string | null,
+): boolean {
+  return (
+    ["matured", "rejected", "expired"].includes(investment.status) &&
+    !canChooseMaturity(investment, instructionStatus)
+  );
+}
+
 // Cycle names are contractual labels; opening windows can start in the prior month.
 export function investmentCycleTitle(name: string | null | undefined): string {
   return name?.trim() ? `${name.trim()} cycle` : "OURMU investment";

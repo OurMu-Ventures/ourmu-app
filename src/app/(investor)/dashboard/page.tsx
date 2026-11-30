@@ -2,12 +2,15 @@ import { accountHref, resolveInvestmentAccount } from "@/lib/investment-accounts
 import Link from "next/link";
 import { investmentReturnView } from "@/lib/actual-returns";
 import { requireInvestor } from "@/lib/auth";
+import { setPastInvestmentsHidden } from "@/actions/dashboard-preferences";
+import { hidesPastInvestments } from "@/lib/dashboard-preferences";
 import { InvestmentCard } from "@/components/InvestmentCard";
 import {
   CurrentOpportunityRate,
   PortfolioSummary,
 } from "@/components/PortfolioOverview";
 import { Button } from "@/components/ui/button";
+import { PendingButton } from "@/components/ui/pending-button";
 import { LinkStatus } from "@/components/ui/link-status";
 import { date, dateTime } from "@/lib/format";
 import {
@@ -15,6 +18,7 @@ import {
   investmentCycleTitle,
   investmentRecordedDate,
   investmentTitle,
+  isPastInvestment,
   pendingReinvestmentCycle,
 } from "@/lib/investments";
 import { createClient } from "@/lib/supabase/server";
@@ -24,7 +28,7 @@ export default async function DashboardPage({ searchParams = Promise.resolve({})
   const { selected, accounts } = await resolveInvestmentAccount(profile.id, (await searchParams).account);
   const supabase = await createClient();
   const now = new Date().toISOString();
-  const [{ data: investments }, { data: cycle }, { data: kin }] =
+  const [{ data: investments }, { data: cycle }, { data: kin }, hidePast] =
     await Promise.all([
       supabase
         .from("investments")
@@ -47,6 +51,7 @@ export default async function DashboardPage({ searchParams = Promise.resolve({})
         .select("id")
         .eq("user_id", profile.id)
         .maybeSingle(),
+      hidesPastInvestments(profile.id),
     ]);
   const activeInvestments = (investments ?? []).filter((item) =>
     ["reserved", "active"].includes(item.status),
@@ -65,6 +70,14 @@ export default async function DashboardPage({ searchParams = Promise.resolve({})
   const actualCount = activeReturns.filter(
     (view) => view.basis === "actual",
   ).length;
+  const pastCount = (investments ?? []).filter((item) =>
+    isPastInvestment(item, item.maturity_instructions?.status),
+  ).length;
+  const listed = hidePast
+    ? (investments ?? []).filter(
+        (item) => !isPastInvestment(item, item.maturity_instructions?.status),
+      )
+    : (investments ?? []);
   const eligible = profile.kyc_status === "verified" && Boolean(kin);
   return (
     <>
@@ -130,16 +143,45 @@ export default async function DashboardPage({ searchParams = Promise.resolve({})
         <div className="page-head">
           <div>
             <p className="eyebrow">Placement history</p>
-            <h2>Your active and past investments</h2>
+            <h2>
+              {hidePast
+                ? "Your active investments"
+                : "Your active and past investments"}
+            </h2>
           </div>
-          <Button asChild variant="secondary">
-            <Link href="/investments">
-              View all placements <LinkStatus label="Opening investments" />
-            </Link>
-          </Button>
+          <div className="page-head-actions">
+            {(hidePast || pastCount > 0) && (
+              <form action={setPastInvestmentsHidden}>
+                <input
+                  type="hidden"
+                  name="hide"
+                  value={hidePast ? "false" : "true"}
+                />
+                <PendingButton
+                  variant="ghost"
+                  pendingLabel={hidePast ? "Showing…" : "Hiding…"}
+                >
+                  {hidePast ? "Show past investments" : "Hide past investments"}
+                </PendingButton>
+              </form>
+            )}
+            <Button asChild variant="secondary">
+              <Link href="/investments">
+                View all placements <LinkStatus label="Opening investments" />
+              </Link>
+            </Button>
+          </div>
         </div>
+        {hidePast && pastCount > 0 && (
+          <p className="muted" style={{ marginTop: 0 }}>
+            {pastCount === 1
+              ? "1 past investment is hidden."
+              : `${pastCount} past investments are hidden.`}{" "}
+            They stay listed under View all placements.
+          </p>
+        )}
         <div className="cycle-list">
-          {(investments ?? []).map((item) => {
+          {listed.map((item) => {
             const itemCycle = item.investment_cycles;
             const paid = item.payout_basis === "reported_paid";
             const maturityAction = canChooseMaturity(
@@ -201,6 +243,13 @@ export default async function DashboardPage({ searchParams = Promise.resolve({})
             <article className="card">
               <p className="muted">
                 Your placements will appear here once recorded.
+              </p>
+            </article>
+          )}
+          {Boolean(investments?.length) && !listed.length && (
+            <article className="card">
+              <p className="muted">
+                You have no active investments right now.
               </p>
             </article>
           )}
