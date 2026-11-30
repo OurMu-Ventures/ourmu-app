@@ -134,10 +134,6 @@ function renderMaturityNoticeEmail(
     ? [
         ["Principal invested", ugx(notice.principalUgx)],
         [`Actual ROI (${actual.actualPercent}%)`, ugx(actual.actualReturnUgx)],
-        [
-          `Projected ROI (${notice.projectedPercent}%)`,
-          ugx(notice.projectedReturnUgx),
-        ],
         ["Actual total value", ugx(actual.actualValueUgx)],
       ]
     : [

@@ -4,6 +4,39 @@ import { renderTransactionalEmail } from "@/lib/email/template";
 import { maturityNoticeDetail } from "@/lib/maturity";
 
 describe("transactional email rendering", () => {
+  it.each([25, 0])("uses only recorded actual amounts at %s percent", (percent) => {
+    const actualReturn = 10_000_000 * percent / 100;
+    const figures = {
+      principalUgx: 10_000_000,
+      projectedReturnUgx: 3_000_000,
+      projectedValueUgx: 13_000_000,
+      projectedPercent: 30,
+      actualReturnUgx: actualReturn,
+      actualValueUgx: 10_000_000 + actualReturn,
+      actualPercent: percent,
+      maturityDate: "30 November 2026",
+      payoutDate: "15 December 2026",
+    };
+    const detail = maturityNoticeDetail(figures);
+    const email = renderTransactionalEmail({
+      template: "maturity_notice",
+      actionUrl: "https://example.com/investment",
+      detail,
+      maturityNotice: figures,
+    });
+    expect(email.html).toContain(`Actual ROI (${percent}%)`);
+    expect(email.html).toContain("Actual total value");
+    expect(email.html).not.toContain("Projected");
+    expect(detail).not.toContain("projected");
+    expect(detail).toContain(`actual ${percent}%`);
+    const total = (10_000_000 + actualReturn).toLocaleString("en-UG", {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    });
+    expect(email.html).toContain(`Actual payout: UGX ${total}`);
+    expect(email.html).toContain(`Actual reinvestment: UGX ${total}`);
+  });
+
   it("matches the Supabase magic-link subject and body for aliases", () => {
     const email = renderTransactionalEmail({
       template: "magic_link",
