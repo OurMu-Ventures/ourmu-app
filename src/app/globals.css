@@ -593,6 +593,12 @@ a:focus-visible {
   gap: 1rem;
   margin-bottom: 1.5rem;
 }
+.page-head-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
 .table-wrap {
   overflow: auto;
   -webkit-overflow-scrolling: touch;

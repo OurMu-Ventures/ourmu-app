@@ -50,6 +50,8 @@ vi.mock("@/actions/applications", () => ({}));
 vi.mock("@/actions/auth", () => ({}));
 vi.mock("@/actions/profile", () => ({}));
 vi.mock("next/navigation", () => ({ notFound: vi.fn() }));
+// The dashboard reads its "hide past investments" preference from cookies.
+vi.mock("next/headers", () => ({ cookies: async () => ({ get: () => undefined }) }));
 
 type Profile = Awaited<ReturnType<typeof requireInvestor>>;
 type SupabaseClient = Awaited<ReturnType<typeof createClient>>;
