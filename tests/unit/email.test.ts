@@ -4,40 +4,53 @@ import { renderTransactionalEmail } from "@/lib/email/template";
 import { maturityNoticeDetail } from "@/lib/maturity";
 
 describe("transactional email rendering", () => {
-  it.each([25, 0])("emphasizes actual amounts with a smaller projection at %s percent", (percent) => {
-    const actualReturn = 10_000_000 * percent / 100;
-    const figures = {
-      principalUgx: 10_000_000,
-      projectedReturnUgx: 3_000_000,
-      projectedValueUgx: 13_000_000,
-      projectedPercent: 30,
-      actualReturnUgx: actualReturn,
-      actualValueUgx: 10_000_000 + actualReturn,
-      actualPercent: percent,
-      maturityDate: "30 November 2026",
-      payoutDate: "15 December 2026",
-    };
-    const detail = maturityNoticeDetail(figures);
-    const email = renderTransactionalEmail({
-      template: "maturity_notice",
-      actionUrl: "https://example.com/investment",
-      detail,
-      maturityNotice: figures,
-    });
-    expect(email.html).toContain(`Actual ROI (${percent}%)`);
-    expect(email.html).toContain("Actual total value");
-    expect(email.html).toContain(
-      '<span style="font-size:13px;font-weight:400;color:#58706b">Originally projected ROI (30%): UGX 3,000,000.00</span>',
-    );
-    expect(detail).toContain("Originally projected return: 30% (UGX 3,000,000.00)");
-    expect(detail).toContain(`actual ${percent}%`);
-    const total = (10_000_000 + actualReturn).toLocaleString("en-UG", {
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2,
-    });
-    expect(email.html).toContain(`Actual payout: UGX ${total}`);
-    expect(email.html).toContain(`Actual reinvestment: UGX ${total}`);
-  });
+  it.each([25, 0, 27.35])(
+    "emphasizes actual amounts with a smaller projection at %s percent",
+    (percent) => {
+      const actualReturn = (10_000_000 * percent) / 100;
+      const figures = {
+        principalUgx: 10_000_000,
+        projectedReturnUgx: 3_000_000,
+        projectedValueUgx: 13_000_000,
+        projectedPercent: 30,
+        actualReturnUgx: actualReturn,
+        actualValueUgx: 10_000_000 + actualReturn,
+        actualPercent: percent,
+        maturityDate: "30 November 2026",
+        payoutDate: "15 December 2026",
+      };
+      const detail = maturityNoticeDetail(figures);
+      const email = renderTransactionalEmail({
+        template: "maturity_notice",
+        actionUrl: "https://example.com/investment",
+        detail,
+        maturityNotice: figures,
+      });
+      expect(email.html).toContain(`Actual ROI (${percent}%)`);
+      expect(email.html).toContain("Actual total value");
+      const comparison = email.html.match(
+        /<span[^>]*>Originally projected ROI.*?<\/span>/,
+      )?.[0];
+      expect(comparison).toContain(
+        "Originally projected ROI (30%): UGX 3,000,000.00",
+      );
+      expect(comparison).toContain("font-size:13px");
+      expect(comparison).not.toContain("<strong");
+      expect(email.html.indexOf(comparison!)).toBeGreaterThan(
+        email.html.indexOf(`Actual ROI (${percent}%)`),
+      );
+      expect(detail).toContain(
+        "Originally projected return: 30% (UGX 3,000,000.00)",
+      );
+      expect(detail).toContain(`actual ${percent}%`);
+      const total = (10_000_000 + actualReturn).toLocaleString("en-UG", {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+      });
+      expect(email.html).toContain(`Actual payout: UGX ${total}`);
+      expect(email.html).toContain(`Actual reinvestment: UGX ${total}`);
+    },
+  );
 
   it("matches the Supabase magic-link subject and body for aliases", () => {
     const email = renderTransactionalEmail({
@@ -70,6 +83,9 @@ describe("transactional email rendering", () => {
       template: "maturity_fulfilled",
     });
 
+    expect(notice.html).not.toContain("Originally projected");
+    expect(notice.html).toContain("Projected ROI (30%)");
+    expect(notice.html).not.toContain("Actual ROI");
     expect(notice.subject).toContain("matured");
     expect(notice.html).toContain("background:#f4f7f6");
     expect(notice.html).toContain("border-radius:16px");

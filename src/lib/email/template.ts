@@ -151,7 +151,7 @@ function renderMaturityNoticeEmail(
   const standing = figures
     .map(
       ([label, value, comparison]) =>
-        `<p style="margin:0 0 14px;font-size:14px;line-height:1.5;color:#58706b">${escapeHtml(label)}<br><strong style="font-size:20px;color:#18332f">${escapeHtml(value)}</strong>${comparison ? `<br><span style="font-size:13px;font-weight:400;color:#58706b">${escapeHtml(comparison)}</span>` : ""}</p>`,
+        `<p style="margin:0 0 14px;font-size:14px;line-height:1.5;color:#58706b">${escapeHtml(label)}<br><strong style="font-size:20px;color:#18332f">${escapeHtml(value)}</strong>${comparison ? `<br><span style="font-size:13px;color:#58706b">${escapeHtml(comparison)}</span>` : ""}</p>`,
     )
     .join("");
   const plans = MATURITY_CHOICES.map((option) => {
