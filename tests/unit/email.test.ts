@@ -4,7 +4,7 @@ import { renderTransactionalEmail } from "@/lib/email/template";
 import { maturityNoticeDetail } from "@/lib/maturity";
 
 describe("transactional email rendering", () => {
-  it.each([25, 0])("uses only recorded actual amounts at %s percent", (percent) => {
+  it.each([25, 0])("emphasizes actual amounts with a smaller projection at %s percent", (percent) => {
     const actualReturn = 10_000_000 * percent / 100;
     const figures = {
       principalUgx: 10_000_000,
@@ -26,8 +26,10 @@ describe("transactional email rendering", () => {
     });
     expect(email.html).toContain(`Actual ROI (${percent}%)`);
     expect(email.html).toContain("Actual total value");
-    expect(email.html).not.toContain("Projected");
-    expect(detail).not.toContain("projected");
+    expect(email.html).toContain(
+      '<span style="font-size:13px;font-weight:400;color:#58706b">Originally projected ROI (30%): UGX 3,000,000.00</span>',
+    );
+    expect(detail).toContain("Originally projected return: 30% (UGX 3,000,000.00)");
     expect(detail).toContain(`actual ${percent}%`);
     const total = (10_000_000 + actualReturn).toLocaleString("en-UG", {
       minimumFractionDigits: 2,

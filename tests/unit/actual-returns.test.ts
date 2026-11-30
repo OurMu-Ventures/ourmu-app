@@ -167,7 +167,7 @@ describe("maturityNoticeDetail with actual returns", () => {
     payoutDate: "15 Nov 2026",
   };
 
-  it("quotes actual amounts without the original projection", () => {
+  it("quotes actual amounts and labels the original projection", () => {
     const detail = maturityNoticeDetail({
       ...base,
       actualReturnUgx: 273_500,
@@ -175,7 +175,7 @@ describe("maturityNoticeDetail with actual returns", () => {
       actualPercent: 27.35,
     });
     expect(detail).toContain("actual 27.35% return of UGX 273,500.00");
-    expect(detail).not.toContain("projected");
+    expect(detail).toContain("Originally projected return: 30% (UGX 300,000.00)");
     expect(detail).toContain("UGX 1,273,500.00 payout");
     expect(detail).toContain("UGX 1,273,500.00 reinvested");
     expect(detail).not.toContain("may differ from this projection");
