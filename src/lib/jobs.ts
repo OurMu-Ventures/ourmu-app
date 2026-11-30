@@ -1135,7 +1135,8 @@ async function maturityEmailContent(
     `Your OURMU investment of ${ugx(principal)} matured on ${date(investment.maturity_date)} ` +
     (actual
       ? `with an actual ${bpsToPercent(returns.actualReturnBps ?? 0)}% return of ` +
-        `${ugx(returns.profitUgx)} (actual value ${ugx(returns.valueUgx)}). `
+        `${ugx(returns.profitUgx)} (actual value ${ugx(returns.valueUgx)}). ` +
+        `Originally projected return: ${bpsToPercent(investment.projected_return_bps)}% (${ugx(projectedReturn)}). `
       : `with a projected ${bpsToPercent(investment.projected_return_bps)}% return of ` +
         `${ugx(projectedReturn)} (projected value ${ugx(investment.projected_value_ugx)}). `) +
     `Payouts are scheduled for ${payoutDate}.`;

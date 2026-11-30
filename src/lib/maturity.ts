@@ -269,8 +269,8 @@ export function maturityNoticeDetail(input: MaturityNoticeInput): string {
     `UGX ${value.toLocaleString("en-UG", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
   const standing = actual
     ? `with an actual ${actual.actualPercent}% return of ${money(actual.actualReturnUgx)} ` +
-      `(actual value ${money(actual.actualValueUgx)}; projected ${input.projectedPercent}% return of ` +
-      `${money(input.projectedReturnUgx)}).`
+      `(actual value ${money(actual.actualValueUgx)}). Originally projected return: ` +
+      `${input.projectedPercent}% (${money(input.projectedReturnUgx)}).`
     : `with a projected ${input.projectedPercent}% return of ${money(input.projectedReturnUgx)} ` +
       `(projected value ${money(input.projectedValueUgx)}).`;
   const closing = actual

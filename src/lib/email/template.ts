@@ -133,10 +133,10 @@ function renderMaturityNoticeEmail(
   const figures = actual
     ? [
         ["Principal invested", ugx(notice.principalUgx)],
-        [`Actual ROI (${actual.actualPercent}%)`, ugx(actual.actualReturnUgx)],
         [
-          `Projected ROI (${notice.projectedPercent}%)`,
-          ugx(notice.projectedReturnUgx),
+          `Actual ROI (${actual.actualPercent}%)`,
+          ugx(actual.actualReturnUgx),
+          `Originally projected ROI (${notice.projectedPercent}%): ${ugx(notice.projectedReturnUgx)}`,
         ],
         ["Actual total value", ugx(actual.actualValueUgx)],
       ]
@@ -150,8 +150,8 @@ function renderMaturityNoticeEmail(
       ];
   const standing = figures
     .map(
-      ([label, value]) =>
-        `<p style="margin:0 0 14px;font-size:14px;line-height:1.5;color:#58706b">${escapeHtml(label)}<br><strong style="font-size:20px;color:#18332f">${escapeHtml(value)}</strong></p>`,
+      ([label, value, comparison]) =>
+        `<p style="margin:0 0 14px;font-size:14px;line-height:1.5;color:#58706b">${escapeHtml(label)}<br><strong style="font-size:20px;color:#18332f">${escapeHtml(value)}</strong>${comparison ? `<br><span style="font-size:13px;color:#58706b">${escapeHtml(comparison)}</span>` : ""}</p>`,
     )
     .join("");
   const plans = MATURITY_CHOICES.map((option) => {
