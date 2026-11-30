@@ -1,5 +1,5 @@
 // Partners can hide finished placements from the dashboard. The preference
-// lives in a cookie scoped to the partner's profile id; the full history
+// lives in a cookie named for the partner's profile id; the full history
 // stays on /investments.
 import type { ReactElement, ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -10,8 +10,8 @@ import { InvestmentCard } from "@/components/InvestmentCard";
 import { PortfolioSummary } from "@/components/PortfolioOverview";
 import { requireInvestor } from "@/lib/auth";
 import {
-  HIDE_PAST_INVESTMENTS_COOKIE,
   HIDE_PAST_INVESTMENTS_MAX_AGE,
+  hidePastInvestmentsCookie,
 } from "@/lib/dashboard-preferences";
 import { createClient } from "@/lib/supabase/server";
 
@@ -76,6 +76,13 @@ const placements = [
     maturity_instructions: { status: "requested", choice: "reinvest_all", investment_cycles: null },
   },
   {
+    // Revised payout awaiting the partner's confirmation.
+    ...base,
+    id: "confirming",
+    status: "matured",
+    maturity_instructions: { status: "processing", choice: "withdraw_all", investment_cycles: null },
+  },
+  {
     ...base,
     id: "reinvested",
     status: "matured",
@@ -86,7 +93,8 @@ const placements = [
   { ...base, id: "rejected", status: "rejected" },
   { ...base, id: "expired", status: "expired" },
 ];
-const CURRENT = ["reserved", "active", "awaiting-choice", "reinvesting"];
+const CURRENT = ["reserved", "active", "awaiting-choice", "reinvesting", "confirming"];
+const COOKIE = hidePastInvestmentsCookie("investor-1");
 
 function query(data: unknown) {
   const builder: Record<string, unknown> = { data };
@@ -173,11 +181,17 @@ describe("hiding past investments on the dashboard", () => {
   });
 
   it("leaves out finished placements once the partner hides them", async () => {
-    cookieJar.values.set(HIDE_PAST_INVESTMENTS_COOKIE, profile.id);
+    cookieJar.values.set(COOKIE, "1");
     mockInvestments(placements);
     const tree = await DashboardPage();
     const elements = walk(tree);
     expect(listedIds(elements)).toEqual(CURRENT);
+    // Placements needing a maturity decision keep their action link.
+    const confirming = elements
+      .filter((element) => element.type === InvestmentCard)
+      .map((element) => (element.props as { item: { investmentId: string; detailAction: boolean } }).item)
+      .find((item) => item.investmentId === "confirming");
+    expect(confirming?.detailAction).toBe(true);
     expect(toggleValue(elements)).toBe("false");
     const copy = text(tree);
     expect(copy).toContain("Show past investments");
@@ -185,19 +199,26 @@ describe("hiding past investments on the dashboard", () => {
     expect(copy).toContain("5 past investments are hidden.");
     // Totals are unaffected by the display preference.
     const summary = elements.find((element) => element.type === PortfolioSummary);
-    expect(summary?.props).toMatchObject({ activeCount: 2, maturedCount: 5 });
+    expect(summary?.props).toMatchObject({ activeCount: 2, maturedCount: 6 });
   });
 
   it("ignores a preference saved by another partner on the same browser", async () => {
-    cookieJar.values.set(HIDE_PAST_INVESTMENTS_COOKIE, "someone-else");
+    cookieJar.values.set(hidePastInvestmentsCookie("someone-else"), "1");
     mockInvestments(placements);
     expect(listedIds(walk(await DashboardPage()))).toEqual(
       placements.map((item) => item.id),
     );
   });
 
+  it("keeps each partner's choice when another partner on the browser toggles", async () => {
+    cookieJar.values.set(COOKIE, "1");
+    cookieJar.values.set(hidePastInvestmentsCookie("someone-else"), "1");
+    mockInvestments(placements);
+    expect(listedIds(walk(await DashboardPage()))).toEqual(CURRENT);
+  });
+
   it("explains an empty list when every placement is past", async () => {
-    cookieJar.values.set(HIDE_PAST_INVESTMENTS_COOKIE, profile.id);
+    cookieJar.values.set(COOKIE, "1");
     mockInvestments(placements.filter((item) => !CURRENT.includes(item.id)));
     const tree = await DashboardPage();
     expect(listedIds(walk(tree))).toEqual([]);
@@ -212,7 +233,7 @@ describe("hiding past investments on the dashboard", () => {
   });
 
   it("keeps the show toggle while hiding even with nothing past", async () => {
-    cookieJar.values.set(HIDE_PAST_INVESTMENTS_COOKIE, profile.id);
+    cookieJar.values.set(COOKIE, "1");
     mockInvestments([]);
     const tree = await DashboardPage();
     expect(toggleValue(walk(tree))).toBe("false");
@@ -230,8 +251,8 @@ describe("setPastInvestmentsHidden", () => {
   it("remembers the choice for the signed-in partner only", async () => {
     await setPastInvestmentsHidden(form("true"));
     expect(cookieJar.set).toHaveBeenCalledWith(
-      HIDE_PAST_INVESTMENTS_COOKIE,
-      profile.id,
+      COOKIE,
+      "1",
       expect.objectContaining({
         httpOnly: true,
         sameSite: "lax",
@@ -244,7 +265,7 @@ describe("setPastInvestmentsHidden", () => {
 
   it("clears the preference when the partner shows past investments again", async () => {
     await setPastInvestmentsHidden(form("false"));
-    expect(cookieJar.delete).toHaveBeenCalledWith(HIDE_PAST_INVESTMENTS_COOKIE);
+    expect(cookieJar.delete).toHaveBeenCalledWith(COOKIE);
     expect(cookieJar.set).not.toHaveBeenCalled();
   });
 });
