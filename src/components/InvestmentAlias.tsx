@@ -25,9 +25,12 @@ export function InvestmentAlias({
   const [pending, startTransition] = useTransition();
   const input = useRef<HTMLInputElement>(null);
 
+  // Focus the field when editing starts, and again when a save ends: the
+  // field is disabled while saving, which drops focus, so Escape and typing
+  // would otherwise go nowhere after a failed save.
   useEffect(() => {
-    if (editing) input.current?.focus();
-  }, [editing]);
+    if (editing && !pending) input.current?.focus();
+  }, [editing, pending]);
 
   const cancel = () => {
     setDraft(saved ?? "");
