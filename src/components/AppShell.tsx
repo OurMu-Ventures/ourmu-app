@@ -34,6 +34,7 @@ const adminLinks: ShellLink[] = [
     label: "Maturities",
     status: "Opening maturities",
   },
+  { href: "/admin/reports", label: "Reports", status: "Opening reports" },
   { href: "/admin/audit", label: "Audit", status: "Opening audit log" },
   { href: "/admin/jobs", label: "Jobs", status: "Opening jobs" },
   { href: "/admin/announcements", label: "Announcements", status: "Opening announcements" },
