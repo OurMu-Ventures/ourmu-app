@@ -11,10 +11,10 @@ import type { createAdminClient } from "@/lib/supabase/admin";
 
 type AdminClient = ReturnType<typeof createAdminClient>;
 
-// Below PostgREST's max_rows (1000). MAX_BATCHES * BATCH_SIZE rows is the
+// Below PostgREST's max_rows (1000). maxRows (default 20,000) is the
 // supported ceiling; beyond it loading fails rather than truncating.
 const BATCH_SIZE = 500;
-const MAX_BATCHES = 40;
+const DEFAULT_MAX_ROWS = 20_000;
 
 type Batch<T> = PromiseLike<{
   data: T[] | null;
@@ -29,21 +29,27 @@ type Batch<T> = PromiseLike<{
 // boundary offers a retry instead of displaying incomplete financial totals.
 export async function fetchAllRows<T extends { id: string }>(
   read: (from: number, to: number) => Batch<T>,
+  { maxRows = DEFAULT_MAX_ROWS }: { maxRows?: number } = {},
 ) {
+  const maxBatches = Math.ceil(maxRows / BATCH_SIZE);
   const rows = new Map<string, T>();
   let expected: number | null = null;
   let offset = 0;
-  for (let batch = 0; batch < MAX_BATCHES; batch++) {
+  for (let batch = 0; batch < maxBatches; batch++) {
     const { data, error, count } = await read(offset, offset + BATCH_SIZE - 1);
     if (error) throw new Error("Unable to load partner records");
     if (count === null || !Number.isSafeInteger(count) || count < 0)
       throw new Error("Unable to verify complete partner records");
     expected ??= count;
     if (count !== expected)
-      throw new Error("Partner records changed while loading. Please try again.");
+      throw new Error(
+        "Partner records changed while loading. Please try again.",
+      );
     for (const row of data ?? []) {
       if (rows.has(row.id))
-        throw new Error("Partner records changed while loading. Please try again.");
+        throw new Error(
+          "Partner records changed while loading. Please try again.",
+        );
       rows.set(row.id, row);
     }
     offset += data?.length ?? 0;

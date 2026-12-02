@@ -63,3 +63,22 @@ export function dateTime(value: string) {
 export function bpsToPercent(bps: number | string): number {
   return Number(bps) / 100;
 }
+
+// A ratio as a percentage, e.g. 0.125 → "12.5%". Signed adds a leading + or
+// − so a change reads with its direction.
+export function percent(ratio: number, signed = false) {
+  return ratio.toLocaleString("en-UG", {
+    style: "percent",
+    maximumFractionDigits: 1,
+    signDisplay: signed ? "exceptZero" : "auto",
+  });
+}
+
+// The month of a date-only value, e.g. "Dec 2026".
+export function monthYear(day: string) {
+  return new Intl.DateTimeFormat("en-UG", {
+    month: "short",
+    year: "numeric",
+    timeZone: "UTC",
+  }).format(new Date(day + "T00:00:00Z"));
+}

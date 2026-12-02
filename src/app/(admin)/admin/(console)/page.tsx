@@ -117,6 +117,9 @@ export default async function AdminPage() {
     <>
       <p className="eyebrow">Operations</p>
       <h1 style={{ fontSize: "clamp(2.2rem,5vw,4rem)" }}>Admin overview</h1>
+      <p>
+        <Link href="/admin/reports">Open the investment activity report</Link>
+      </p>
       {returnsRequired.length > 0 && (
         <div className="notice actual-return-required" role="alert">
           <strong>Actual return required</strong> for{" "}

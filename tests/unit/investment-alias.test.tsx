@@ -71,6 +71,8 @@ describe("InvestmentAlias", () => {
     await user.type(screen.getByRole("textbox"), "Portfolio A{Enter}");
     await waitFor(() => expect(screen.getByRole("alert")).toBeInTheDocument());
     expect(screen.getByRole("textbox")).toHaveValue("Portfolio A");
+    // Saving disables the field; it takes focus back once saving ends.
+    await waitFor(() => expect(screen.getByRole("textbox")).toHaveFocus());
     await user.keyboard("{Escape}");
     expect(
       screen.getByRole("button", {
