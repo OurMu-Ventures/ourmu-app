@@ -133,8 +133,14 @@ function Report({
   const now = periodMetrics(data, period.from, period.to);
   const before = periodMetrics(data, period.previousFrom, period.previousTo);
   const trend = monthlyTrend(data, 12, period.today);
+  // Cash is only in the portal from its first recorded movement. A period
+  // that starts earlier leaves that cash out, and a comparison that starts
+  // earlier would set a full period against a part of one.
   const cashRecordsMissing =
     !data.cashRecordsFrom || period.from < data.cashRecordsFrom;
+  const cashComparable =
+    !!data.cashRecordsFrom && period.previousFrom >= data.cashRecordsFrom;
+  const cashBefore = cashComparable ? before : null;
   return (
     <>
       <div className="report-summary">
@@ -252,21 +258,21 @@ function Report({
             label="New cash invested"
             href={details("cash-received")}
             value={now.newCash}
-            previous={before.newCash}
+            previous={cashBefore?.newCash}
             format={ugx}
           />
           <Metric
             label="Cash withdrawn"
             href={details("settlements")}
             value={now.withdrawn}
-            previous={before.withdrawn}
+            previous={cashBefore?.withdrawn}
             format={ugx}
           />
           <Metric
             label="Cash reinvested"
             href={details("settlements")}
             value={now.reinvested}
-            previous={before.reinvested}
+            previous={cashBefore?.reinvested}
             format={ugx}
           />
         </dl>
@@ -283,12 +289,20 @@ function Report({
             activated in this period was received outside it.
           </p>
         )}
-        {cashRecordsMissing && (
+        {cashRecordsMissing ? (
           <p className="notice">
             {data.cashRecordsFrom
               ? `Cash records begin on ${date(data.cashRecordsFrom)}. Earlier cash movements are not in the portal, so these totals leave them out.`
               : "No cash movements have been recorded in the portal yet."}
           </p>
+        ) : (
+          !cashComparable && (
+            <p className="muted">
+              Cash records begin on {date(data.cashRecordsFrom!)}, during the
+              comparison period, so cash figures and retention are shown without
+              a comparison.
+            </p>
+          )
         )}
       </div>
 
@@ -310,7 +324,9 @@ function Report({
               <div>
                 <dt>Previous period</dt>
                 <dd>
-                  {before.retention === null ? "—" : percent(before.retention)}
+                  {cashBefore?.retention == null
+                    ? "—"
+                    : percent(cashBefore.retention)}
                 </dd>
               </div>
             </dl>

@@ -61,7 +61,7 @@ export async function loadReportData(
         admin
           .from("profiles")
           .select(
-            "id,legal_name,created_at,updated_at,access_status,import_batch_id,import_batches(status)",
+            "id,legal_name,created_at,updated_at,access_status,import_batch_id,import_batches!profiles_import_batch_id_fkey(status)",
             { count: "exact" },
           )
           .eq("role", "investor")

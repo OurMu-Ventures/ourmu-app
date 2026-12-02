@@ -63,6 +63,19 @@ describe("investment activity report", () => {
     expect(html).toContain(
       'href="/admin/reports/export?view=trend&amp;from=2026-10-01&amp;to=2026-10-31"',
     );
+    // Cash records begin on 10 September, partway through the comparison.
+    expect(html).toContain(
+      "during the comparison period, so cash figures and retention are shown without a comparison",
+    );
+    expect(html).not.toContain("Previous period · UGX 3,000,000.00");
+  });
+  it("compares cash once the comparison period is fully recorded", async () => {
+    const html = renderToStaticMarkup(
+      await ReportsPage({
+        searchParams: Promise.resolve({ from: "2026-11-01", to: "2026-11-30" }),
+      }),
+    );
+    expect(html).toContain("Previous period · UGX 650,000.00 (-100%)");
     expect(html).not.toContain("Cash records begin");
   });
   it("says when a period starts before the portal's cash records", async () => {

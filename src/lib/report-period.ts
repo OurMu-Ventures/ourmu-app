@@ -32,13 +32,14 @@ function monthEnd(index: number) {
 
 // The same day a number of months earlier. Days the earlier month lacks
 // (30 February) fall back to its last day. Month ends stay month ends, so
-// 30 November compares with 31 October, except across whole years, which
-// keep the same calendar date (28 February 2025 with 28 February 2024).
-function monthsBefore(day: string, months: number) {
+// 30 November compares with 31 October and February 2025 with February
+// 2024 in full, unless sameDate asks for the same calendar date (year to
+// date through 28 February 2025 compares through 28 February 2024).
+function monthsBefore(day: string, months: number, sameDate = false) {
   const index = monthIndex(day);
   const end = monthEnd(index - months);
   const candidate = end.slice(0, 8) + day.slice(8);
-  const keepMonthEnd = months % 12 !== 0 && day === monthEnd(index);
+  const keepMonthEnd = !sameDate && day === monthEnd(index);
   return keepMonthEnd || candidate > end ? end : candidate;
 }
 
@@ -50,11 +51,11 @@ function monthsBefore(day: string, months: number) {
 function previousPeriod(from: string, to: string) {
   if (from.endsWith("-01")) {
     const span = monthIndex(to) - monthIndex(from) + 1;
-    const months =
-      from.endsWith("-01-01") && span > 1 && span <= 12 ? 12 : span;
+    const yearToDate = from.endsWith("-01-01") && span > 1 && span <= 12;
+    const months = yearToDate ? 12 : span;
     return {
       previousFrom: monthsBefore(from, months),
-      previousTo: monthsBefore(to, months),
+      previousTo: monthsBefore(to, months, yearToDate),
     };
   }
   const days = (Date.parse(to) - Date.parse(from)) / dayMs + 1;
@@ -99,8 +100,8 @@ export function reportSince(period: { previousFrom: string; today: string }) {
   return period.previousFrom < trendStart ? period.previousFrom : trendStart;
 }
 
-// The most recent calendar months, oldest first. The current month ends
-// today, so it is marked partial.
+// The most recent calendar months, oldest first. The month containing today
+// is still under way, even on its last day, so it is marked partial.
 export function recentMonths(count: number, today = kampalaDate()) {
   const current = monthIndex(today);
   return Array.from({ length: count }, (_, i) => {
@@ -109,7 +110,7 @@ export function recentMonths(count: number, today = kampalaDate()) {
     return {
       from: monthStart(index),
       to: end > today ? today : end,
-      partial: end > today,
+      partial: end >= today,
     };
   });
 }

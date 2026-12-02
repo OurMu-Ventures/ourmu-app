@@ -73,6 +73,12 @@ describe("report periods", () => {
       "2024-03-31",
       "2024-02-01..2024-02-29",
     ],
+    [
+      "twelve whole months ending in February",
+      "2024-03-01",
+      "2025-02-28",
+      "2023-03-01..2024-02-29",
+    ],
     ["January to date", "2026-01-01", "2026-01-15", "2025-12-01..2025-12-15"],
     ["more than a year", "2025-01-01", "2026-03-31", "2023-10-01..2024-12-31"],
     ["arbitrary days", "2026-11-10", "2026-11-19", "2026-10-31..2026-11-09"],
@@ -116,7 +122,12 @@ describe("report periods", () => {
       { from: "2026-12-01", to: "2026-12-31", partial: false },
       { from: "2027-01-01", to: "2027-01-15", partial: true },
     ]);
-    expect(recentMonths(1, "2026-02-28")[0].partial).toBe(false);
+    // The last day of a month is still under way.
+    expect(recentMonths(1, "2026-02-28")[0]).toEqual({
+      from: "2026-02-01",
+      to: "2026-02-28",
+      partial: true,
+    });
   });
   it.each([
     { from: "2026-02-30", to: "2026-03-01" },
