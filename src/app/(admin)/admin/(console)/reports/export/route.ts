@@ -1,8 +1,13 @@
 import { loadReportData } from "@/lib/admin-report";
 import { requireAdmin } from "@/lib/auth";
 import { audit, requestId } from "@/lib/db";
-import { isReportView, reportTable, toCsv } from "@/lib/report-metrics";
-import { reportPeriod } from "@/lib/report-period";
+import {
+  isReportView,
+  reportTable,
+  toCsv,
+  viewRange,
+} from "@/lib/report-metrics";
+import { reportPeriod, reportSince } from "@/lib/report-period";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 // CSV of the records behind one report figure. Layouts do not guard route
@@ -14,8 +19,9 @@ export async function GET(request: Request) {
   const period = reportPeriod(query);
   if (!isReportView(query.view) || period.invalid)
     return new Response("Unknown report or period.", { status: 400 });
+  const range = viewRange(query.view, period);
   const table = reportTable(
-    await loadReportData(createAdminClient()),
+    await loadReportData(createAdminClient(), reportSince(period)),
     query.view,
     period.from,
     period.to,
@@ -28,15 +34,15 @@ export async function GET(request: Request) {
     requestId: requestId(),
     metadata: {
       view: query.view,
-      from: period.from,
-      to: period.to,
+      from: range.from,
+      to: range.to,
       rows: table.rows.length,
     },
   });
   return new Response(toCsv(table), {
     headers: {
       "Content-Type": "text/csv; charset=utf-8",
-      "Content-Disposition": `attachment; filename="ourmu-${query.view}-${period.from}-to-${period.to}.csv"`,
+      "Content-Disposition": `attachment; filename="ourmu-${query.view}-${range.from}-to-${range.to}.csv"`,
       "Cache-Control": "private, no-store",
     },
   });

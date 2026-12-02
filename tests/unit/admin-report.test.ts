@@ -15,6 +15,7 @@ import {
   kampalaDay,
   recentMonths,
   reportPeriod,
+  reportSince,
 } from "@/lib/report-period";
 import { reportRows } from "./report-fixture";
 
@@ -54,6 +55,24 @@ describe("report periods", () => {
     ["year to date", "2026-01-01", "2026-12-02", "2025-01-01..2025-12-02"],
     ["whole year", "2025-01-01", "2025-12-31", "2024-01-01..2024-12-31"],
     ["leap day", "2024-01-01", "2024-02-29", "2023-01-01..2023-02-28"],
+    [
+      "year to date before a leap day",
+      "2025-01-01",
+      "2025-02-28",
+      "2024-01-01..2024-02-28",
+    ],
+    [
+      "whole leap February",
+      "2024-02-01",
+      "2024-02-29",
+      "2024-01-01..2024-01-31",
+    ],
+    [
+      "month after a leap February",
+      "2024-03-01",
+      "2024-03-31",
+      "2024-02-01..2024-02-29",
+    ],
     ["January to date", "2026-01-01", "2026-01-15", "2025-12-01..2025-12-15"],
     ["more than a year", "2025-01-01", "2026-03-31", "2023-10-01..2024-12-31"],
     ["arbitrary days", "2026-11-10", "2026-11-19", "2026-10-31..2026-11-09"],
@@ -82,6 +101,14 @@ describe("report periods", () => {
   it("reads an instant as its Kampala day", () => {
     expect(kampalaDay(Date.parse("2026-12-31T21:00:00Z"))).toBe("2027-01-01");
     expect(kampalaDay(Date.parse("2026-12-31T20:59:59Z"))).toBe("2026-12-31");
+  });
+  it("reads records from the comparison or the trend, whichever starts first", () => {
+    expect(reportSince(reportPeriod({}, "2026-12-02"))).toBe("2025-12-01");
+    expect(
+      reportSince(
+        reportPeriod({ from: "2026-01-01", to: "2026-12-02" }, "2026-12-02"),
+      ),
+    ).toBe("2025-01-01");
   });
   it("lists recent months and marks the current one partial", () => {
     expect(recentMonths(3, "2027-01-15")).toEqual([
@@ -192,6 +219,19 @@ describe("period figures", () => {
     );
     expect(september).toMatchObject({ newPartners: 0, activePartners: 2 });
   });
+  it("leaves out partners whose import is still staged", () => {
+    expect(data.partners.has("profile/s")).toBe(false);
+    expect(data.partners.has("legacy/l3")).toBe(false);
+  });
+  it("counts a closed account until the day it was closed", () => {
+    // Closed on 15 October: a partner without an active investment at the
+    // end of September, gone by the end of October.
+    expect(september.inactivePartners).toBe(2);
+    expect(october.inactivePartners).toBe(1);
+    expect(
+      periodMetrics(data, "2026-10-01", "2026-10-14").inactivePartners,
+    ).toBe(2);
+  });
   it("ends a matured import on its maturity date when no time was recorded", () => {
     expect(data.placementById.get("i6")?.end).toBe(
       Date.parse("2026-09-30T00:00:00+03:00"),
@@ -300,6 +340,7 @@ describe("report queries", () => {
         investments: reportRows.investments,
         legacy_partner_identities: reportRows.identities,
         profiles: reportRows.profiles,
+        account_closure_requests: reportRows.closures,
         bank_receipts: reportRows.receipts,
         maturity_instructions: reportRows.settlements,
         offline_reinvestment_authorizations: reportRows.offline,
@@ -317,7 +358,7 @@ describe("report queries", () => {
     const admin = createClient<Database>("http://localhost:54321", "fixture", {
       global: { fetch: fetcher },
     });
-    const data = await loadReportData(admin);
+    const data = await loadReportData(admin, "2025-11-01");
     expect(periodMetrics(data, "2026-10-01", "2026-10-31").principal).toBe(
       4_250_000,
     );
@@ -328,6 +369,13 @@ describe("report queries", () => {
     expect(investments.get("status")).toBe("in.(active,matured)");
     // Imported records have no activation time, so it must not filter them out.
     expect(investments.has("activated_at")).toBe(false);
+    // Applications are only read from the earliest day the page shows.
+    expect(seen.get("investor_applications")!.get("created_at")).toBe(
+      "gte.2025-11-01T00:00:00+03:00",
+    );
+    expect(seen.get("account_closure_requests")!.get("status")).toBe(
+      "eq.resolved",
+    );
     expect(seen.get("profiles")!.get("is_test")).toBe("eq.false");
     for (const table of [
       "bank_receipts",
@@ -353,6 +401,6 @@ describe("report queries", () => {
           Response.json({ message: "Unavailable" }, { status: 500 }),
       },
     });
-    await expect(loadReportData(admin)).rejects.toThrow();
+    await expect(loadReportData(admin, "2025-11-01")).rejects.toThrow();
   });
 });

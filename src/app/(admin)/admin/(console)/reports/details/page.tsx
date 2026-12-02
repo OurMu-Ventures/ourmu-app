@@ -4,7 +4,7 @@ import { loadReportData } from "@/lib/admin-report";
 import { requireAdmin } from "@/lib/auth";
 import { date, percent, ugx } from "@/lib/format";
 import { isReportView, REPORT_VIEWS, reportTable } from "@/lib/report-metrics";
-import { reportPeriod } from "@/lib/report-period";
+import { reportPeriod, reportSince } from "@/lib/report-period";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 // The records behind one report figure.
@@ -20,7 +20,7 @@ export default async function ReportDetailsPage({
   const view = query.view;
   const range = `from=${period.from}&to=${period.to}`;
   const table = reportTable(
-    await loadReportData(createAdminClient()),
+    await loadReportData(createAdminClient(), reportSince(period)),
     view,
     period.from,
     period.to,

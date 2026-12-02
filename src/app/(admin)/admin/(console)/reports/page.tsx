@@ -9,7 +9,7 @@ import {
   TREND_COLUMNS,
   type ReportView,
 } from "@/lib/report-metrics";
-import { reportPeriod } from "@/lib/report-period";
+import { reportPeriod, reportSince } from "@/lib/report-period";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 const count = (value: number) => value.toLocaleString("en-UG");
@@ -53,7 +53,7 @@ export default async function ReportsPage({
   const period = reportPeriod(await searchParams);
   const data = period.invalid
     ? null
-    : await loadReportData(createAdminClient());
+    : await loadReportData(createAdminClient(), reportSince(period));
   const range = `from=${period.from}&to=${period.to}`;
   const details = (view: ReportView) =>
     `/admin/reports/details?view=${view}&${range}`;

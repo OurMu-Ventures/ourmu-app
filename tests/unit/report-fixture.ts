@@ -4,7 +4,8 @@ import type { ReportRows } from "@/lib/report-metrics";
 // imported placement with no activation time, an unaccepted import, an
 // imported partner without a portal account, a linked imported partner, an
 // offline reinvestment, cash received and activated in different months,
-// and a closed account.
+// an account closed mid-October, and partners from an import that is still
+// staged.
 const investment = (
   id: string,
   row: Partial<ReportRows["investments"][number]>,
@@ -31,30 +32,72 @@ export const reportRows: ReportRows = {
       id: "a",
       legal_name: "Ada",
       created_at: "2026-09-01T08:00:00Z",
+      updated_at: "2026-09-01T08:00:00Z",
       access_status: "active",
+      import_batch_id: "batch1",
+      import_batches: { status: "accepted" },
     },
     {
       id: "b",
       legal_name: "Ben",
       created_at: "2026-10-03T08:00:00Z",
+      updated_at: "2026-10-03T08:00:00Z",
       access_status: "active",
+      import_batch_id: null,
+      import_batches: null,
     },
     {
       id: "c",
       legal_name: "Closed",
       created_at: "2026-08-01T08:00:00Z",
+      updated_at: "2026-12-01T08:00:00Z",
       access_status: "closed",
+      import_batch_id: null,
+      import_batches: null,
     },
     {
       id: "d",
       legal_name: "Dee",
       created_at: "2026-08-01T08:00:00Z",
+      updated_at: "2026-08-01T08:00:00Z",
       access_status: "active",
+      import_batch_id: null,
+      import_batches: null,
+    },
+    // Created when an import was staged; not a partner until it is accepted.
+    {
+      id: "s",
+      legal_name: "Staged Profile",
+      created_at: "2026-08-01T08:00:00Z",
+      updated_at: "2026-08-01T08:00:00Z",
+      access_status: "disabled",
+      import_batch_id: "batch2",
+      import_batches: { status: "staged" },
     },
   ],
+  closures: [
+    // Closed on 15 October, so still a partner at the end of September.
+    { id: "x1", user_id: "c", resolved_at: "2026-10-15T09:00:00Z" },
+  ],
   identities: [
-    { id: "l1", profile_id: null, canonical_name: "Legacy One" },
-    { id: "l2", profile_id: "a", canonical_name: "Ada (imported)" },
+    {
+      id: "l1",
+      profile_id: null,
+      canonical_name: "Legacy One",
+      import_batches: { status: "accepted" },
+    },
+    {
+      id: "l2",
+      profile_id: "a",
+      canonical_name: "Ada (imported)",
+      import_batches: { status: "accepted" },
+    },
+    {
+      id: "l3",
+      profile_id: null,
+      canonical_name: "Staged Partner",
+      import_batches: { status: "staged" },
+    },
   ],
   investments: [
     investment("i1", {

@@ -30,13 +30,16 @@ function monthEnd(index: number) {
   return shift(monthStart(index + 1), -1);
 }
 
-// The same day a number of months earlier. Month ends stay month ends, and
-// days the earlier month lacks (30 February) fall back to its last day.
+// The same day a number of months earlier. Days the earlier month lacks
+// (30 February) fall back to its last day. Month ends stay month ends, so
+// 30 November compares with 31 October, except across whole years, which
+// keep the same calendar date (28 February 2025 with 28 February 2024).
 function monthsBefore(day: string, months: number) {
   const index = monthIndex(day);
   const end = monthEnd(index - months);
   const candidate = end.slice(0, 8) + day.slice(8);
-  return day === monthEnd(index) || candidate > end ? end : candidate;
+  const keepMonthEnd = months % 12 !== 0 && day === monthEnd(index);
+  return keepMonthEnd || candidate > end ? end : candidate;
 }
 
 // The period a selection is compared with. Selections that start on the 1st
@@ -87,6 +90,13 @@ export function reportPeriod(query: Query, today = kampalaDate()) {
     ...previousPeriod(from, to),
     invalid: custom && !valid,
   };
+}
+
+// The first day the report needs records from: the comparison period, or
+// the start of the 12-month trend and the month before it, if earlier.
+export function reportSince(period: { previousFrom: string; today: string }) {
+  const trendStart = recentMonths(13, period.today)[0].from;
+  return period.previousFrom < trendStart ? period.previousFrom : trendStart;
 }
 
 // The most recent calendar months, oldest first. The current month ends

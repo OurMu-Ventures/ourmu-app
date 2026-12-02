@@ -163,6 +163,18 @@ describe("CSV export", () => {
       },
     ]);
   });
+  it("names and audits a trend export by the months it covers", async () => {
+    const response = await get("view=trend&from=2020-01-01&to=2020-01-31");
+    expect(response.headers.get("content-disposition")).toBe(
+      'attachment; filename="ourmu-trend-2026-01-01-to-2026-12-02.csv"',
+    );
+    expect(state.audits[0].metadata).toEqual({
+      view: "trend",
+      from: "2026-01-01",
+      to: "2026-12-02",
+      rows: 12,
+    });
+  });
   it.each([
     "view=passwords&from=2026-10-01&to=2026-10-31",
     "view=partners&from=2026-10-31&to=2026-10-01",

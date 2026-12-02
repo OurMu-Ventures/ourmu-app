@@ -23,13 +23,19 @@ export type ReportRows = {
     id: string;
     profile_id: string | null;
     canonical_name: string;
+    import_batches: { status: string } | null;
   }[];
   profiles: {
     id: string;
     legal_name: string;
     created_at: string;
+    updated_at: string;
     access_status: string;
+    import_batch_id: string | null;
+    import_batches: { status: string } | null;
   }[];
+  // Resolved closure requests: when each closed account was closed.
+  closures: { id: string; user_id: string; resolved_at: string | null }[];
   receipts: {
     id: string;
     investment_id: string;
@@ -124,23 +130,40 @@ export function buildReportData(rows: ReportRows) {
     });
   }
 
+  // Partners from an import that is staged or failed are not partners yet.
+  const accepted = (batch: { status: string } | null) =>
+    batch?.status === "accepted";
+  const closedAt = new Map<string, number>();
+  for (const row of rows.closures)
+    if (row.resolved_at)
+      closedAt.set(
+        row.user_id,
+        Math.max(closedAt.get(row.user_id) ?? 0, Date.parse(row.resolved_at)),
+      );
   const partners = new Map<
     string,
-    { name: string; created: number | null; closed: boolean }
+    { name: string; created: number | null; closedAt: number | null }
   >();
   for (const identity of rows.identities)
-    if (!identity.profile_id)
+    if (!identity.profile_id && accepted(identity.import_batches))
       partners.set(`legacy/${identity.id}`, {
         name: identity.canonical_name,
         created: null,
-        closed: false,
+        closedAt: null,
       });
-  for (const profile of rows.profiles)
+  for (const profile of rows.profiles) {
+    if (profile.import_batch_id && !accepted(profile.import_batches)) continue;
     partners.set(`profile/${profile.id}`, {
       name: profile.legal_name,
       created: Date.parse(profile.created_at),
-      closed: profile.access_status === "closed",
+      // An account closed without a resolved closure request takes its last
+      // change as the closing time.
+      closedAt:
+        profile.access_status === "closed"
+          ? (closedAt.get(profile.id) ?? Date.parse(profile.updated_at))
+          : null,
     });
+  }
 
   const firstStart = new Map<string, number>();
   for (const placement of placements)
@@ -243,15 +266,18 @@ function holdings(data: ReportData, at: number) {
 }
 
 // Everyone who counted as a partner by an instant: partners who had placed
-// by then and portal investor profiles that existed by then. Closed accounts
-// leave the count unless they still hold an active placement.
+// by then and portal investor profiles that existed by then. Accounts closed
+// by then leave the count unless they still held an active placement.
 function knownPartners(data: ReportData, at: number, active: Set<string>) {
   const known = new Set(active);
-  const open = (owner: string) => !data.partners.get(owner)?.closed;
+  const open = (owner: string) => {
+    const closed = data.partners.get(owner)?.closedAt ?? null;
+    return closed === null || closed >= at;
+  };
   for (const [owner, first] of data.firstStart)
     if (first < at && open(owner)) known.add(owner);
   for (const [owner, partner] of data.partners)
-    if (partner.created !== null && partner.created < at && !partner.closed)
+    if (partner.created !== null && partner.created < at && open(owner))
       known.add(owner);
   return known;
 }
@@ -427,6 +453,16 @@ export const REPORT_VIEWS = {
   trend: "Monthly trend",
 } as const;
 export type ReportView = keyof typeof REPORT_VIEWS;
+
+// The dates a view's records cover. The trend always covers the last 12
+// months, whatever period is selected.
+export function viewRange(
+  view: ReportView,
+  period: { from: string; to: string; today: string },
+) {
+  if (view !== "trend") return { from: period.from, to: period.to };
+  return { from: recentMonths(12, period.today)[0].from, to: period.today };
+}
 
 export function isReportView(value: unknown): value is ReportView {
   return typeof value === "string" && Object.hasOwn(REPORT_VIEWS, value);
