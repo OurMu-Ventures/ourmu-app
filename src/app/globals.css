@@ -129,8 +129,15 @@ button {
   padding: 0.65rem 1rem;
   border-radius: 999px;
   border: 1px solid transparent;
+  gap: 0.5rem;
+  font-size: 0.875rem;
+  line-height: 1.25rem;
   font-weight: 700;
   text-decoration: none;
+  transition:
+    background-color 150ms,
+    color 150ms,
+    border-color 150ms;
 }
 .button {
   background: var(--gold);
@@ -147,6 +154,12 @@ button {
 .button-danger {
   background: var(--danger);
   color: white;
+}
+.button-secondary:hover {
+  background: #ebe6d9;
+}
+.button-danger:hover {
+  filter: brightness(1.1);
 }
 .button:disabled,
 .button-secondary:disabled,

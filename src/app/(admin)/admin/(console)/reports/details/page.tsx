@@ -31,6 +31,11 @@ export default async function ReportDetailsPage({
   );
   return (
     <>
+      <p>
+        <Link className="text-link" href={`/admin/reports?${range}`}>
+          ← Back to the report
+        </Link>
+      </p>
       <p className="eyebrow">Reporting</p>
       <h1 style={{ fontSize: "clamp(2.2rem,5vw,4rem)" }}>{REPORT_VIEWS[view]}</h1>
       <p className="muted">
@@ -41,7 +46,6 @@ export default async function ReportDetailsPage({
         {table.rows.length === 1 ? "record" : "records"}
       </p>
       <p className="report-presets">
-        <Link href={`/admin/reports?${range}`}>Back to the report</Link>
         <a href={`/admin/reports/export?view=${view}&${range}`}>Download CSV</a>
       </p>
       {table.rows.length ? (

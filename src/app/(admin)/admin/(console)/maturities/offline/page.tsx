@@ -87,9 +87,11 @@ export default async function OfflineReinvestmentsPage({
         review completion. The investment stays with the legacy partner
         identity. A login and email are not required.
       </p>
-      <Link href="/admin/maturities?tab=reinvestments">
-        Back to reinvestments
-      </Link>
+      <p>
+        <Link className="text-link" href="/admin/maturities?tab=reinvestments">
+          ← Back to reinvestments
+        </Link>
+      </p>
       <section className="card" style={{ marginTop: "1rem" }}>
         <h2>Record an authorization</h2>
         <form method="get">

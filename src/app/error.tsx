@@ -1,17 +1,18 @@
 "use client";
+import { Button } from "@/components/ui/button";
 export default function ErrorPage({
-  reset,
+  retry,
 }: {
   error: Error & { digest?: string };
-  reset: () => void;
+  retry: () => void;
 }) {
   return (
     <main id="main" className="narrow">
       <h1>Something went wrong</h1>
       <p>No sensitive details have been displayed. You can safely try again.</p>
-      <button className="button" onClick={reset}>
+      <Button type="button" onClick={() => retry()}>
         Try again
-      </button>
+      </Button>
     </main>
   );
 }

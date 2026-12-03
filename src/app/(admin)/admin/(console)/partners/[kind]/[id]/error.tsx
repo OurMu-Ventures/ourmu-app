@@ -8,7 +8,7 @@ export default function PartnerPortfolioError({
 }) {
   return (
     <div className="card" role="alert">
-      <h1>Portfolio unavailable</h1>
+      <h1 style={{ fontSize: "clamp(2.2rem,5vw,4rem)" }}>Portfolio unavailable</h1>
       <p>We couldn’t load this portfolio. Please try again.</p>
       <p className="admin-investment-filter-actions">
         <Button type="button" onClick={() => retry()}>
