@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { ImportAcceptanceForm } from "@/components/forms";
 import { requireAdmin } from "@/lib/auth";
-import { dateTime, ugx } from "@/lib/format";
+import { dateTime, enumLabel, ugx } from "@/lib/format";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const metadata: Metadata = { title: "Data imports" };
@@ -37,7 +37,7 @@ export default async function ImportsPage() {
                 distinct placements · {batch.partner_count} partners
               </p>
             </div>
-            <span className="badge">{batch.status}</span>
+            <span className="badge">{enumLabel(batch.status)}</span>
           </div>
           <div className="grid">
             <p>

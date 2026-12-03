@@ -12,7 +12,7 @@ import {
   cycleActualReturnUgx,
   formatBpsPercent,
 } from "@/lib/actual-returns";
-import { dateTime, ugx } from "@/lib/format";
+import { dateTime, enumLabel, ugx } from "@/lib/format";
 import {
   safeFulfilledSplits,
   UNAVAILABLE_MATURITY_AMOUNTS,
@@ -233,10 +233,10 @@ export default async function AdminMaturitiesPage({
                   {alreadyPaid
                     ? "Reported paid"
                     : item.needs_resolution
-                      ? "needs resolution"
+                      ? "Needs resolution"
                       : awaitingConfirmation
-                        ? "awaiting partner"
-                        : item.status}
+                        ? "Awaiting partner"
+                        : enumLabel(item.status)}
                 </span>
               </div>
               {instructionTerms && <p className="muted">{instructionTerms}</p>}

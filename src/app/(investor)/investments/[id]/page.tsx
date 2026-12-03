@@ -20,7 +20,11 @@ import { requireInvestor } from "@/lib/auth";
 import { Button } from "@/components/ui/button";
 import { LinkStatus } from "@/components/ui/link-status";
 import { formatBpsPercent, investmentReturnView } from "@/lib/actual-returns";
-import { date, dateTime, ugx } from "@/lib/format";
+import { date, dateTime, enumLabel, ugx } from "@/lib/format";
+import {
+  investmentStatusLabel,
+  recordOriginLabel,
+} from "@/lib/partner-portfolio";
 import {
   safeFulfilledSplits,
   UNAVAILABLE_MATURITY_AMOUNTS,
@@ -187,7 +191,7 @@ export default async function InvestmentPage({
         <span className="badge">
           {data.payout_basis === "reported_paid"
             ? "Reported paid"
-            : data.status}
+            : investmentStatusLabel(data.status)}
         </span>
       </p>
       <p className="notice">Investment account: <strong>{account?.name ?? "Main Account"}</strong>. Maturity payouts and reinvestment are recorded against this account.</p>
@@ -271,15 +275,16 @@ export default async function InvestmentPage({
           </p>
         )}
         <p>
-          Record source: <span className="badge">{data.record_origin}</span>
+          Record source: <span className="badge">{recordOriginLabel(data.record_origin)}</span>
         </p>
         <p>
           Agreement status:{" "}
           <span className="badge">
-            {agreement?.pdf_status ??
-              (acceptedOffline
-                ? "accepted offline"
-                : "legacy agreement not digitized")}
+            {agreement?.pdf_status
+              ? enumLabel(agreement.pdf_status)
+              : acceptedOffline
+                ? "Accepted offline"
+                : "Legacy agreement not digitized"}
           </span>
         </p>
         {!agreement && acceptedOffline && (

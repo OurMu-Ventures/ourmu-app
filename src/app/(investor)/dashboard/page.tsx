@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/button";
 import { PendingButton } from "@/components/ui/pending-button";
 import { LinkStatus } from "@/components/ui/link-status";
 import { date, dateTime } from "@/lib/format";
+import { investmentStatusLabel } from "@/lib/partner-portfolio";
 import {
   canChooseMaturity,
   investmentCycleTitle,
@@ -209,9 +210,7 @@ export default async function DashboardPage({ searchParams = Promise.resolve({})
                   status: item.status,
                   statusLabel: paid
                     ? "Reported paid"
-                    : item.status === "active"
-                      ? "Active"
-                      : item.status,
+                    : investmentStatusLabel(item.status),
                   principalUgx: item.principal_ugx,
                   isPaid: paid,
                   returnBasis: returns.basis,

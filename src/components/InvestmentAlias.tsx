@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import { Pencil } from "lucide-react";
 
 import { renameInvestment, renameInvestmentForm } from "@/actions/investments";
+import { Button } from "@/components/ui/button";
 
 export function InvestmentAlias({
   investmentId,
@@ -87,7 +88,7 @@ export function InvestmentAlias({
                 placeholder={defaultTitle}
                 maxLength={80}
               />
-              <button type="submit">Save</button>
+              <Button type="submit">Save</Button>
             </form>
           </details>
         </noscript>
@@ -118,12 +119,17 @@ export function InvestmentAlias({
           }}
           disabled={pending}
         />
-        <button type="submit" disabled={pending}>
+        <Button type="submit" disabled={pending} aria-busy={pending}>
           {pending ? "Saving…" : "Save"}
-        </button>
-        <button type="button" onClick={cancel} disabled={pending}>
+        </Button>
+        <Button
+          type="button"
+          variant="secondary"
+          onClick={cancel}
+          disabled={pending}
+        >
           Cancel
-        </button>
+        </Button>
       </form>
       {saved && (
         <button

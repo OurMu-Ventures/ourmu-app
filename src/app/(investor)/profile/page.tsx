@@ -7,7 +7,7 @@ import {
   StandingTermsRevokeForm,
 } from "@/components/maturity-forms";
 import { requireInvestor } from "@/lib/auth";
-import { dateTime } from "@/lib/format";
+import { dateTime, enumLabel } from "@/lib/format";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { Button } from "@/components/ui/button";
@@ -76,7 +76,7 @@ export default async function ProfilePage() {
         <article className="card">
           <h2>KYC</h2>
           <p>
-            <span className="badge">{profile.kyc_status}</span>
+            <span className="badge">{enumLabel(profile.kyc_status)}</span>
           </p>
           <p className="muted">Verification is performed offline.</p>
         </article>

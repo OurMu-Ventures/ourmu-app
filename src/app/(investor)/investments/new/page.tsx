@@ -5,7 +5,8 @@ import { resolveInvestmentAccount } from "@/lib/investment-accounts";
 import { InvestmentRequestForm } from "@/components/forms";
 import { effectiveInvestmentLimit } from "@/lib/investment-limits";
 import { requireInvestor } from "@/lib/auth";
-import { date, dateTime } from "@/lib/format";
+import { InfoHint } from "@/components/InfoHint";
+import { bpsToPercent, date, dateTime } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: "New investment" };
@@ -96,8 +97,14 @@ export default async function NewInvestmentPage({
       <h1 style={{ fontSize: "clamp(2.2rem,5vw,4rem)" }}>{cycle.name}</h1>
       <div className="grid">
         <article className="card">
-          <p className="muted">Projected return</p>
-          <p className="stat">30%</p>
+          <p className="muted">
+            Projected return{" "}
+            <InfoHint
+              label="How the projected return rate works"
+              text="The rate applied to principal to estimate the payout. This is a projection, not a guarantee."
+            />
+          </p>
+          <p className="stat">{bpsToPercent(cycle.projected_return_bps)}%</p>
         </article>
         <article className="card">
           <p className="muted">Maturity</p>

@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { LinkStatus } from "@/components/ui/link-status";
 import { investmentReturnView } from "@/lib/actual-returns";
 import { requireInvestor } from "@/lib/auth";
+import { investmentStatusLabel } from "@/lib/partner-portfolio";
 import {
   canChooseMaturity,
   investmentCycleTitle,
@@ -74,7 +75,7 @@ export default async function InvestmentsPage({ searchParams = Promise.resolve({
                 statusLabel:
                   item.payout_basis === "reported_paid"
                     ? "Reported paid"
-                    : item.status,
+                    : investmentStatusLabel(item.status),
                 principalUgx: item.principal_ugx,
                 isPaid: item.payout_basis === "reported_paid",
                 returnBasis: returns.basis,
@@ -113,7 +114,11 @@ export default async function InvestmentsPage({ searchParams = Promise.resolve({
             />
           );
         })}
-        {!data?.length && <p className="muted">No investment records yet.</p>}
+        {!data?.length && (
+          <article className="card">
+            <p className="muted">No investment records yet.</p>
+          </article>
+        )}
       </div>
       <p className="notice" style={{ marginTop: "1rem" }}>
         Missing an investment or spotted an incorrect record? Email{" "}

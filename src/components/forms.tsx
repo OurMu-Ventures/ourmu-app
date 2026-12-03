@@ -475,14 +475,14 @@ export function InvestmentRequestForm({
           </small>
         )}
         <small id={amountHintId} className="muted">
-          Minimum UGX 125,000; maximum {ugx(limitUgx)} per cycle. Fractional
+          Minimum {ugx(MIN_INVESTMENT_UGX)}; maximum {ugx(limitUgx)} per cycle. Fractional
           units are calculated automatically.
         </small>
       </label>
       <div aria-live="polite">
         {principal && !amountError && (
           <p className="muted">
-            Amount to reserve <strong>{`UGX ${Number(principal).toLocaleString("en-UG")}`}</strong>
+            Amount to reserve <strong>{ugx(principal)}</strong>
           </p>
         )}
       </div>

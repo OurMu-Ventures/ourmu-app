@@ -8,6 +8,7 @@ import { requireAdmin } from "@/lib/auth";
 import { date, dateTime, ugx, units } from "@/lib/format";
 import {
   filterPartners,
+  investmentStatusLabel,
   parsePage,
   parsePartnerFilter,
   portfolioHref,
@@ -300,7 +301,7 @@ export default async function AdminInvestmentsPage({
                         ` · Reported payout ${ugx(item.reported_payout_ugx)}`}
                     </p>
                   </div>
-                  <span className="badge">{item.status}</span>
+                  <span className="badge">{investmentStatusLabel(item.status)}</span>
                 </div>
                 <p className="admin-investment-filter-actions">
                   {owner && (

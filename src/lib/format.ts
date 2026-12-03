@@ -82,3 +82,10 @@ export function monthYear(day: string) {
     timeZone: "UTC",
   }).format(new Date(day + "T00:00:00Z"));
 }
+
+// A stored enum value as a sentence-case label, e.g. "legacy_import" →
+// "Legacy import". Use a dedicated label map where one exists.
+export function enumLabel(value: string) {
+  const text = value.replace(/_/g, " ");
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}

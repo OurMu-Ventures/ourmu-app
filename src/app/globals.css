@@ -869,41 +869,32 @@ th {
   gap: 0.4rem;
 }
 .investment-alias-editor input {
-  min-width: min(15rem, 70vw);
-  max-width: 100%;
-  min-height: 2.5rem;
-  padding: 0.4rem 0.6rem;
-  border: 1px solid #8eaaa1;
-  border-radius: 0.5rem;
-  font: inherit;
+  flex: 1 1 15rem;
+  min-width: 0;
+  width: auto;
 }
-.investment-alias-editor button {
-  min-height: 2.5rem;
-  padding: 0.3rem 0.65rem;
-  border: 1px solid #8eaaa1;
-  border-radius: 0.5rem;
-  background: #fff;
+.investment-alias-reset {
+  margin-top: 0.2rem;
+  padding: 0.25rem 0;
+  border: 0;
+  background: none;
   color: inherit;
+  font: inherit;
+  text-decoration: underline;
   cursor: pointer;
 }
-.investment-alias-editor button:disabled {
+.investment-alias-reset:disabled {
   opacity: 0.6;
   cursor: default;
 }
-.investment-alias-editor .investment-alias-reset {
-  margin-top: 0.2rem;
-  border: 0;
-  background: none;
-  text-decoration: underline;
-}
 .investment-alias-error {
   margin: 0.2rem 0 0;
-  color: #a43b35;
+  color: var(--danger);
   font-size: 0.875rem;
 }
 .field-error {
   display: block;
-  color: #a43b35;
+  color: var(--danger);
   font-size: 0.875rem;
 }
 .invest-amount {
