@@ -17,8 +17,8 @@ vi.mock("@/components/ui/link-status", () => ({
 vi.mock("@/actions/auth", () => ({ signOut: vi.fn() }));
 
 const links: ShellLink[] = [
-  { href: "/dashboard", label: "Overview", status: "Opening overview" },
-  { href: "/investments", label: "Investments", status: "Opening investments" },
+  { href: "/dashboard", label: "Overview", status: "Opening overview", icon: "overview" },
+  { href: "/investments", label: "Investments", status: "Opening investments", icon: "investments" },
 ];
 
 function renderNav() {
@@ -51,6 +51,13 @@ describe("ShellNav", () => {
     unmount();
     render(<AppShell>Partner content</AppShell>);
     expect(screen.queryByRole("link", { name: "Activations" })).not.toBeInTheDocument();
+  });
+
+  it.each([true, false])("gives every sidebar item an icon (admin: %s)", (admin) => {
+    render(<AppShell admin={admin}>Content</AppShell>);
+    for (const link of screen.getAllByRole("link")) {
+      expect(link.querySelector("svg.nav-icon")).toBeInTheDocument();
+    }
   });
 
   it.each(["withdrawals", "reinvestments", "history"])("highlights one admin sidebar entry for %s", (tab) => {

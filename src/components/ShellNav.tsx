@@ -10,10 +10,12 @@ import {
   CalendarClock,
   CircleCheck,
   Briefcase,
+  ChartColumn,
   History,
   Inbox,
   LayoutDashboard,
   LogOut,
+  Megaphone,
   Menu,
   Newspaper,
   RefreshCw,
@@ -34,33 +36,36 @@ import { SubmitButton } from "@/components/SubmitButton";
 import { cn } from "@/lib/utils";
 import { signOut } from "@/actions/auth";
 
+// Icons are named rather than passed as components so the link lists can
+// live in server components. Every link must name one.
+const icons = {
+  overview: LayoutDashboard,
+  profile: User,
+  invest: TrendingUp,
+  investments: Briefcase,
+  accounts: WalletCards,
+  newsletter: Newspaper,
+  activations: CircleCheck,
+  withdrawals: Wallet,
+  deposits: BanknoteArrowDown,
+  maturities: CalendarClock,
+  applications: Inbox,
+  partners: Users,
+  imports: Upload,
+  cycles: RefreshCw,
+  adminInvestments: BadgeCheck,
+  reports: ChartColumn,
+  audit: ScrollText,
+  jobs: History,
+  announcements: Megaphone,
+  settings: Settings,
+} satisfies Record<string, LucideIcon>;
+
 export type ShellLink = {
   href: string;
   label: string;
   status: string;
-};
-
-const icons: Record<string, LucideIcon> = {
-  "/dashboard": LayoutDashboard,
-  "/profile": User,
-  "/investments/new": TrendingUp,
-  "/investments": Briefcase,
-  "/accounts": WalletCards,
-  "/newsletters": Newspaper,
-  "/admin": LayoutDashboard,
-  "/admin/activations": CircleCheck,
-  "/admin/maturities?tab=withdrawals": Wallet,
-  "/admin/deposits": BanknoteArrowDown,
-  "/admin/maturities": CalendarClock,
-  "/admin/applications": Inbox,
-  "/admin/partners": Users,
-  "/admin/imports": Upload,
-  "/admin/cycles": RefreshCw,
-  "/admin/investments": BadgeCheck,
-  "/admin/audit": ScrollText,
-  "/admin/jobs": History,
-  "/admin/newsletters": Newspaper,
-  "/admin/settings": Settings,
+  icon: keyof typeof icons;
 };
 
 // Section navigation: a static sidebar on desktop, and a hamburger-driven
@@ -167,7 +172,7 @@ export function ShellNav({
           <X aria-hidden="true" />
         </button>
         {links.map((link) => {
-          const Icon = icons[link.href];
+          const Icon = icons[link.icon];
           const active = current?.href === link.href;
           return (
             <Link
@@ -182,7 +187,7 @@ export function ShellNav({
                 if (active) setOpen(false);
               }}
             >
-              {Icon && <Icon className="nav-icon" aria-hidden="true" />}
+              <Icon className="nav-icon" aria-hidden="true" />
               {link.label} <LinkStatus label={link.status} />
             </Link>
           );
