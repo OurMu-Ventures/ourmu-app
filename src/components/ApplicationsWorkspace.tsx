@@ -15,14 +15,13 @@ import { PendingButton } from "@/components/ui/pending-button";
 import { LinkStatus } from "@/components/ui/link-status";
 import {
   APPLICATION_PAGE_SIZE,
-  applicationDate as date,
-  applicationDateTime as dateTime,
   applicationsUrl,
   invitationStatus,
   type ApplicationCard,
   type ApplicationView,
   type InvitationCard,
 } from "@/lib/application-views";
+import { date, dateTime, enumLabel } from "@/lib/format";
 import { initialActionState, type ActionState } from "@/lib/validation";
 
 function InviteApplicant({ open }: { open: boolean }) {
@@ -189,7 +188,7 @@ export function ApplicationsWorkspace({
       <div className="page-head applications-heading">
         <div>
           <p className="eyebrow">Partner enrollment</p>
-          <h1>Applications</h1>
+          <h1 className="page-title">Applications</h1>
           <p className="muted">
             Invite applicants and manage their application journey.
           </p>
@@ -231,7 +230,7 @@ export function ApplicationsWorkspace({
         ))}
       </nav>
       {pendingCount === null && (
-        <p role="alert" className="error">
+        <p className="notice" role="alert">
           The pending application count is unavailable.
         </p>
       )}
@@ -251,7 +250,7 @@ export function ApplicationsWorkspace({
         </div>
       ) : (
         <>
-          {count === 0 && <p className="card">{empty[tab]}</p>}
+          {count === 0 && <p className="muted">{empty[tab]}</p>}
           {tab === "invitations"
             ? invitations.map((item) => (
                 <article className="card application-card" key={item.id}>
@@ -276,7 +275,7 @@ export function ApplicationsWorkspace({
                       <h2>{item.legal_name}</h2>
                       <p>{item.email}</p>
                     </div>
-                    <span className="badge">{item.status}</span>
+                    <span className="badge">{enumLabel(item.status)}</span>
                   </div>
                   <p className="muted">
                     Submitted {dateTime(item.created_at)}
@@ -315,17 +314,23 @@ export function ApplicationsWorkspace({
               aria-label="Application pagination"
             >
               {page > 1 && (
-                <Link href={applicationsUrl(tab, page - 1)}>
+                <Link
+                  className="button-secondary"
+                  href={applicationsUrl(tab, page - 1)}
+                >
                   Previous
                   <LinkStatus label="Loading previous page" />
                 </Link>
               )}
-              <span>
+              <span className="muted">
                 Page {page} of {totalPages} · {count}{" "}
                 {count === 1 ? "record" : "records"}
               </span>
               {page < totalPages && (
-                <Link href={applicationsUrl(tab, page + 1)}>
+                <Link
+                  className="button-secondary"
+                  href={applicationsUrl(tab, page + 1)}
+                >
                   Next
                   <LinkStatus label="Loading next page" />
                 </Link>

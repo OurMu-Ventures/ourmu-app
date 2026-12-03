@@ -10,6 +10,22 @@ export function units(value: number | string) {
     maximumFractionDigits: 6,
   });
 }
+// A whole-number count with thousands grouping, e.g. 12500 → "12,500".
+export function count(value: number) {
+  return value.toLocaleString("en-UG", { maximumFractionDigits: 0 });
+}
+// Summary tiles: unit counts cut to at most two decimals. They round down,
+// so a nearly full cycle never reads as full. Ledgers keep the exact
+// six-decimal units() above.
+export function unitsSummary(value: number | string) {
+  return (Math.floor(Number(value) * 100) / 100).toLocaleString("en-UG", {
+    maximumFractionDigits: 2,
+  });
+}
+// Limits stated in whole shillings, e.g. "UGX 125,000".
+export function ugxWhole(value: number | string | bigint) {
+  return `UGX ${Number(value).toLocaleString("en-UG", { maximumFractionDigits: 0 })}`;
+}
 // PostgreSQL `date` values (YYYY-MM-DD) are calendar days, not instants.
 // Returns UTC midnight of the day, to format with timeZone "UTC" so the day
 // cannot shift with the runtime zone; NaN for days that do not exist (e.g.
@@ -81,4 +97,11 @@ export function monthYear(day: string) {
     year: "numeric",
     timeZone: "UTC",
   }).format(new Date(day + "T00:00:00Z"));
+}
+
+// A stored enum value as a sentence-case label, e.g. "legacy_import" →
+// "Legacy import". Use a dedicated label map where one exists.
+export function enumLabel(value: string) {
+  const text = value.replace(/_/g, " ");
+  return text.charAt(0).toUpperCase() + text.slice(1);
 }

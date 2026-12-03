@@ -37,11 +37,14 @@ body {
 a {
   color: inherit;
 }
-button,
-input,
-select,
-textarea {
-  font: inherit;
+/* Layered so utility classes (e.g. ui/Button's text-sm font-bold) win. */
+@layer base {
+  button,
+  input,
+  select,
+  textarea {
+    font: inherit;
+  }
 }
 button {
   cursor: pointer;
@@ -129,8 +132,15 @@ button {
   padding: 0.65rem 1rem;
   border-radius: 999px;
   border: 1px solid transparent;
+  gap: 0.5rem;
+  font-size: 0.875rem;
+  line-height: 1.25rem;
   font-weight: 700;
   text-decoration: none;
+  transition:
+    background-color 150ms,
+    color 150ms,
+    border-color 150ms;
 }
 .button {
   background: var(--gold);
@@ -147,6 +157,12 @@ button {
 .button-danger {
   background: var(--danger);
   color: white;
+}
+.button-secondary:hover {
+  background: #ebe6d9;
+}
+.button-danger:hover {
+  filter: brightness(1.1);
 }
 .button:disabled,
 .button-secondary:disabled,
@@ -208,6 +224,14 @@ h2 {
 }
 p {
   line-height: 1.7;
+}
+/* Shared console/portal page heading size with room before what follows. */
+.page-title {
+  font-size: clamp(2.2rem, 5vw, 4rem);
+  margin-bottom: 0.5rem;
+}
+.hero h1 {
+  margin-bottom: 1rem;
 }
 .lead {
   color: var(--muted);
@@ -380,7 +404,14 @@ p {
 .form-grid {
   display: grid;
   grid-template-columns: 1fr;
+  /* Cells keep their natural height: fields line up along the top and
+     buttons sit at the bottom of their row instead of stretching. */
+  align-items: start;
   gap: 1rem;
+}
+.form-grid > button,
+.form-grid > .button {
+  align-self: end;
 }
 label {
   display: grid;
@@ -388,7 +419,9 @@ label {
   font-size: 0.88rem;
   font-weight: 700;
 }
-input,
+/* Text-style fields only; checkboxes, radios and file pickers keep their
+   native size. :where() keeps the selector's specificity at one element. */
+input:where(:not([type="checkbox"], [type="radio"], [type="file"])),
 select,
 textarea {
   width: 100%;
@@ -454,6 +487,9 @@ a:focus-visible {
 .shell {
   display: grid;
   grid-template-columns: 1fr;
+  /* Rows keep their natural height so the mobile bar doesn't grow on
+     short pages. */
+  align-content: start;
   width: min(1400px, 100%);
   margin: 0 auto;
   min-height: calc(100vh - 60px);
@@ -542,6 +578,9 @@ a:focus-visible {
   padding: 0.68rem 0.8rem;
   border-radius: 0.6rem;
   text-decoration: none;
+  /* Longest labels ("Admin overview", "Announcements") measure ~135px at
+     800 weight, inside the ~144px left in the 230px desktop column. */
+  white-space: nowrap;
 }
 .side-nav a:hover {
   background: #ebe6d9;
@@ -635,6 +674,15 @@ a:focus-visible {
 }
 .text-link:hover {
   text-decoration-color: currentColor;
+}
+/* "← Back to …" links sit above the eyebrow, set apart from it. */
+.back-link {
+  margin-bottom: 1rem;
+}
+/* Short tables whose cells should not break mid-word; .table-wrap scrolls. */
+.nowrap-table th,
+.nowrap-table td {
+  white-space: nowrap;
 }
 .partner-search {
   display: grid;
@@ -856,41 +904,32 @@ th {
   gap: 0.4rem;
 }
 .investment-alias-editor input {
-  min-width: min(15rem, 70vw);
-  max-width: 100%;
-  min-height: 2.5rem;
-  padding: 0.4rem 0.6rem;
-  border: 1px solid #8eaaa1;
-  border-radius: 0.5rem;
-  font: inherit;
+  flex: 1 1 15rem;
+  min-width: 0;
+  width: auto;
 }
-.investment-alias-editor button {
-  min-height: 2.5rem;
-  padding: 0.3rem 0.65rem;
-  border: 1px solid #8eaaa1;
-  border-radius: 0.5rem;
-  background: #fff;
+.investment-alias-reset {
+  margin-top: 0.2rem;
+  padding: 0.25rem 0;
+  border: 0;
+  background: none;
   color: inherit;
+  font: inherit;
+  text-decoration: underline;
   cursor: pointer;
 }
-.investment-alias-editor button:disabled {
+.investment-alias-reset:disabled {
   opacity: 0.6;
   cursor: default;
 }
-.investment-alias-editor .investment-alias-reset {
-  margin-top: 0.2rem;
-  border: 0;
-  background: none;
-  text-decoration: underline;
-}
 .investment-alias-error {
   margin: 0.2rem 0 0;
-  color: #a43b35;
+  color: var(--danger);
   font-size: 0.875rem;
 }
 .field-error {
   display: block;
-  color: #a43b35;
+  color: var(--danger);
   font-size: 0.875rem;
 }
 .invest-amount {
@@ -899,8 +938,13 @@ th {
 }
 .invest-stats {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0.75rem;
+}
+@media (min-width: 480px) {
+  .invest-stats {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
 }
 .invest-stats p {
   display: grid;
@@ -1111,6 +1155,7 @@ th {
   }
   .shell {
     grid-template-columns: 230px 1fr;
+    align-content: stretch;
     min-height: calc(100vh - 68px);
   }
   .side-nav {
@@ -1257,7 +1302,6 @@ th {
 
 /* Enrollment views use underlined navigation, distinct from decision actions. */
 .applications-workspace { min-width: 0; }
-.applications-heading h1 { font-size: clamp(2.2rem, 5vw, 4rem); }
 .application-invite { margin-bottom: 1.5rem; max-width: 40rem; }
 .application-views { display: flex; flex-wrap: wrap; gap: .5rem 1.5rem; border-bottom: 1px solid var(--line, #deddd3); margin: 1.5rem 0 1rem; }
 .application-views a { display: inline-flex; align-items: center; gap: .4rem; min-height: 48px; padding: .5rem 0; border-bottom: 3px solid transparent; text-decoration: none; }
@@ -1272,7 +1316,6 @@ th {
 .application-details dd { margin: .2rem 0 0; }
 .application-actions, .application-pagination { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem; }
 .application-pagination { justify-content: space-between; margin: 1.5rem 0; }
-.application-pagination a { min-height: 48px; display: inline-flex; align-items: center; gap: .5rem; }
 @media (max-width: 639px) {
   .applications-heading { align-items: stretch; }
   .application-actions { flex-direction: column; align-items: stretch; }

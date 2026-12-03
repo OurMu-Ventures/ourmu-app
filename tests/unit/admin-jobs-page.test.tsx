@@ -311,7 +311,7 @@ describe("admin jobs page", () => {
       '[aria-labelledby="worker-trigger"]',
     );
     expect(text(panel?.querySelector("h2"))).toBe("Worker trigger");
-    expect(text(panel)).toContain("Status: fail");
+    expect(text(panel)).toContain("Status: Fail");
     expect([...(panel?.querySelectorAll("li") ?? [])].map(text)).toEqual([
       "Problem QUEUE_STUCK: processable work due for 1200 s",
       "Problem DISPATCH_FAILING: 3 consecutive failed dispatches, last outcome http_error, HTTP 401",
@@ -442,7 +442,7 @@ describe("admin jobs page", () => {
     expect(rows[0].slice(1, 4)).toEqual([
       "send_email",
       "investment · 88000000-0000-4000-8000-000000000000",
-      "pending",
+      "Pending",
     ]);
   });
 

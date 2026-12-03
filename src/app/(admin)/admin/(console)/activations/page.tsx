@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { slipClient, type DepositSlip } from "@/lib/deposit-slips";
 import { DepositSlips } from "@/components/DepositSlips";
 import Link from "next/link";
@@ -6,9 +7,12 @@ import { z } from "zod";
 import { ActivationForm, ExpireReservationForm } from "@/components/forms";
 import { requireAdmin } from "@/lib/auth";
 import { date, dateTime, ugx } from "@/lib/format";
+import { investmentStatusLabel } from "@/lib/partner-portfolio";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 const PAGE_SIZE = 25;
+
+export const metadata: Metadata = { title: "Activations" };
 
 export default async function AdminActivationsPage({
   searchParams,
@@ -93,7 +97,7 @@ export default async function AdminActivationsPage({
   return (
     <>
       <p className="eyebrow">Pending investment reservations</p>
-      <h1 style={{ fontSize: "clamp(2.2rem,5vw,4rem)" }}>Activations</h1>
+      <h1 className="page-title">Activations</h1>
       {activated && (
         <div
           id="activation-success"
@@ -158,7 +162,7 @@ export default async function AdminActivationsPage({
                 Requested {dateTime(item.requested_at)} · Matures{" "}
                 {date(item.maturity_date)}
               </p>
-              <p>No automatic expiry · {item.status}</p>
+              <p>No automatic expiry · {investmentStatusLabel(item.status)}</p>
               <DepositSlips
                 investmentId={item.id}
                 admin

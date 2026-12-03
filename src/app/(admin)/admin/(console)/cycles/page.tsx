@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { setCycleStatus } from "@/actions/admin";
 import { CycleActualReturnForm } from "@/components/cycle-actual-return-form";
 import {
@@ -6,10 +7,10 @@ import {
   CycleForm,
   Tabs,
 } from "@/components/forms";
-import { SubmitButton } from "@/components/SubmitButton";
+import { PendingButton } from "@/components/ui/pending-button";
 import { formatBpsPercent } from "@/lib/actual-returns";
 import { requireAdmin } from "@/lib/auth";
-import { date, dateTime, ugx, units } from "@/lib/format";
+import { date, dateTime, enumLabel, ugx, units } from "@/lib/format";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 type ActualReturnState = {
@@ -27,10 +28,7 @@ type ActualReturnState = {
   difference_from_projection_ugx: number | null;
 };
 
-function recordingStatus(
-  state: ActualReturnState,
-  lateEntry: boolean,
-): string {
+function recordingStatus(state: ActualReturnState, lateEntry: boolean): string {
   if (state.blocked_reason === "legacy_settlement")
     return "Legacy per-investment settlement — this cycle cannot adopt a cycle-wide rate";
   if (state.blocked_reason === "settled")
@@ -46,10 +44,12 @@ function recordingStatus(
   return "Published — revisable until maturity";
 }
 
+export const metadata: Metadata = { title: "Investment cycles" };
+
 export default async function CyclesPage() {
   const profile = await requireAdmin();
   const admin = createAdminClient();
-  const { data: cycles } = await admin
+  const { data: cycles, error: cyclesError } = await admin
     .from("investment_cycles")
     .select("*")
     .order("opens_at", { ascending: false })
@@ -88,7 +88,7 @@ export default async function CyclesPage() {
   return (
     <>
       <p className="eyebrow">Terms and capacity</p>
-      <h1 style={{ fontSize: "clamp(2.2rem,5vw,4rem)" }}>Investment cycles</h1>
+      <h1 className="page-title">Investment cycles</h1>
       {required.length > 0 && (
         <div className="notice actual-return-required" role="alert">
           <strong>Actual return required</strong> for{" "}
@@ -100,6 +100,13 @@ export default async function CyclesPage() {
         <CycleForm />
         <AgreementVersionForm />
       </Tabs>
+      {cyclesError ? (
+        <p className="notice" role="alert">
+          Investment cycles are unavailable.
+        </p>
+      ) : (
+        !cycles?.length && <p className="muted">No investment cycles yet.</p>
+      )}
       {(cycles ?? []).map((item) => {
         const next = nextStatus[item.status as keyof typeof nextStatus];
         const state = states.get(item.id);
@@ -113,14 +120,16 @@ export default async function CyclesPage() {
                   {item.capacity_ugx === null
                     ? "Historical capacity not recorded"
                     : `${ugx(item.capacity_ugx)} · ${units(item.capacity_units ?? 0)} units`}{" "}
-                  · {item.status}
+                  · {enumLabel(item.status)}
                 </p>
               </div>
               {next && (
                 <form action={setCycleStatus}>
                   <input type="hidden" name="cycleId" value={item.id} />
                   <input type="hidden" name="status" value={next[0]} />
-                  <SubmitButton pendingLabel="Working…">{next[1]}</SubmitButton>
+                  <PendingButton variant="secondary" pendingLabel="Working…">
+                    {next[1]}
+                  </PendingButton>
                 </form>
               )}
             </div>

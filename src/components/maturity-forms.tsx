@@ -792,14 +792,16 @@ export function StandingTermsAcceptForm({
         <legend>Review and select approved standing terms</legend>
         {agreements.map((agreement) => (
           <div key={agreement.id}>
-            <label>
+            <label className="checkbox">
               <input
                 type="radio"
                 name="agreementVersionId"
                 value={agreement.id}
                 required
-              />{" "}
-              {agreement.version} · {agreement.title}
+              />
+              <span>
+                {agreement.version} · {agreement.title}
+              </span>
             </label>{" "}
             <Link
               href={`/participation-agreements/${agreement.id}`}

@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Form from "next/form";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
@@ -8,6 +9,7 @@ import {
 } from "@/components/PartnerPortfolio";
 import { PartnerSearchForm } from "@/components/PartnerSearchForm";
 import { requireAdmin } from "@/lib/auth";
+import { enumLabel } from "@/lib/format";
 import {
   describeInvestment,
   newestFirst,
@@ -74,8 +76,8 @@ function PartnerIdentity({ partner }: { partner: PortfolioPartner }) {
       )}
       <p>
         <span className="badge">Portal account</span>{" "}
-        <span className="badge">Access {partner.accessStatus}</span>{" "}
-        <span className="badge">KYC {partner.kycStatus}</span>
+        <span className="badge">Access {enumLabel(partner.accessStatus)}</span>{" "}
+        <span className="badge">KYC {enumLabel(partner.kycStatus)}</span>
         {partner.isTest && (
           <>
             {" "}
@@ -92,6 +94,8 @@ function PartnerIdentity({ partner }: { partner: PortfolioPartner }) {
     </div>
   );
 }
+
+export const metadata: Metadata = { title: "Partner" };
 
 export default async function PartnerPortfolioPage({
   params,
@@ -147,7 +151,7 @@ export default async function PartnerPortfolioPage({
 
   return (
     <>
-      <p>
+      <p className="back-link">
         <Link className="text-link" href={back}>
           ← Back to{" "}
           {back.startsWith("/admin/investments") ? "investments" : "partners"}
@@ -156,7 +160,7 @@ export default async function PartnerPortfolioPage({
       <div className="page-head">
         <div>
           <p className="eyebrow">Partner portfolio</p>
-          <h1 style={{ fontSize: "clamp(2.2rem,5vw,4rem)" }}>
+          <h1 className="page-title">
             {partner.name}&rsquo;s portfolio
           </h1>
           <PartnerIdentity partner={partner} />

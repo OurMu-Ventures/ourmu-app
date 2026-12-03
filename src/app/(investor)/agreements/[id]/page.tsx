@@ -1,5 +1,9 @@
+import type { Metadata } from "next";
 import { getAgreementDownloadUrl } from "@/actions/investments";
 import { requireInvestor } from "@/lib/auth";
+import { Button } from "@/components/ui/button";
+
+export const metadata: Metadata = { title: "Investment agreement" };
 
 export default async function AgreementPage({
   params,
@@ -12,7 +16,7 @@ export default async function AgreementPage({
   return (
     <>
       <p className="eyebrow">Private document</p>
-      <h1 style={{ fontSize: "clamp(2.2rem,5vw,4rem)" }}>
+      <h1 className="page-title">
         Investment agreement
       </h1>
       {url ? (
@@ -21,9 +25,11 @@ export default async function AgreementPage({
             Your activated agreement is ready. The download link expires after
             60 seconds.
           </p>
-          <a className="button" href={url} rel="noreferrer">
-            Download PDF
-          </a>
+          <Button asChild>
+            <a href={url} rel="noreferrer">
+              Download PDF
+            </a>
+          </Button>
         </>
       ) : (
         <p className="notice">

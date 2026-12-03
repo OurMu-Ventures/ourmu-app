@@ -1,4 +1,6 @@
+import { ugx } from "@/lib/format";
 import { DEFAULT_INVESTMENT_LIMIT_UGX } from "@/lib/investment-limits";
+import { MIN_INVESTMENT_UGX } from "@/lib/validation";
 export type MaturityChoice =
   "withdraw_all" | "withdraw_roi_reinvest_principal" | "reinvest_all";
 
@@ -89,7 +91,7 @@ export function customWithdrawalError(
     return "Choose Bijjodolo to withdraw everything, or enter a smaller amount.";
   const remainder = total - withdrawal;
   if (remainder < moneyUnits(125_000) || remainder > moneyUnits(limitUgx))
-    return `The amount reinvested must be between UGX 125,000 and UGX ${limitUgx.toLocaleString("en-UG")}.`;
+    return `The amount reinvested must be between ${ugx(MIN_INVESTMENT_UGX)} and ${ugx(limitUgx)}.`;
   if (remainder % 1_000_000n !== 0n)
     return "The amount reinvested must have no more than two decimal places.";
   return null;
@@ -265,14 +267,12 @@ export function maturityNoticeDetail(input: MaturityNoticeInput): string {
     returnUgx,
     "reinvest_all",
   );
-  const money = (value: number) =>
-    `UGX ${value.toLocaleString("en-UG", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
   const standing = actual
-    ? `with an actual ${actual.actualPercent}% return of ${money(actual.actualReturnUgx)} ` +
-      `(actual value ${money(actual.actualValueUgx)}). Originally projected return: ` +
-      `${input.projectedPercent}% (${money(input.projectedReturnUgx)}).`
-    : `with a projected ${input.projectedPercent}% return of ${money(input.projectedReturnUgx)} ` +
-      `(projected value ${money(input.projectedValueUgx)}).`;
+    ? `with an actual ${actual.actualPercent}% return of ${ugx(actual.actualReturnUgx)} ` +
+      `(actual value ${ugx(actual.actualValueUgx)}). Originally projected return: ` +
+      `${input.projectedPercent}% (${ugx(input.projectedReturnUgx)}).`
+    : `with a projected ${input.projectedPercent}% return of ${ugx(input.projectedReturnUgx)} ` +
+      `(projected value ${ugx(input.projectedValueUgx)}).`;
   const closing = actual
     ? "These amounts use the actual return recorded for your cycle."
     : input.actualPending
@@ -280,14 +280,14 @@ export function maturityNoticeDetail(input: MaturityNoticeInput): string {
       : "The amount actually paid follows the return recorded by the fund, which may differ from this projection.";
   return (
     (input.accountName ? `Investment account: ${input.accountName}. ` : "") +
-    `Your OURMU investment of ${money(input.principalUgx)} matured on ${input.maturityDate} ` +
+    `Your OURMU investment of ${ugx(input.principalUgx)} matured on ${input.maturityDate} ` +
     `${standing} Payouts are scheduled for ${input.payoutDate}. ` +
     `Record your choice on the investment page: ${maturityChoiceLabel("withdraw_all")} ` +
-    `(${money(withdrawAll.payoutUgx)} payout). ${maturityChoiceLabel("withdraw_roi_reinvest_principal")} ` +
+    `(${ugx(withdrawAll.payoutUgx)} payout). ${maturityChoiceLabel("withdraw_roi_reinvest_principal")} ` +
     (actual
       ? `(choose how much to withdraw and reinvest the rest). `
       : `(choose how much to withdraw and reinvest the rest; amounts adjust proportionally if the final return changes). `) +
-    `${maturityChoiceLabel("reinvest_all")} (${money(reinvestAll.reinvestUgx)} reinvested). ` +
+    `${maturityChoiceLabel("reinvest_all")} (${ugx(reinvestAll.reinvestUgx)} reinvested). ` +
     closing
   );
 }

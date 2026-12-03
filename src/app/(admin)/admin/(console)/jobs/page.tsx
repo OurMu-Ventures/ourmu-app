@@ -1,13 +1,14 @@
+import type { Metadata } from "next";
 import { reconcileJobDelivery, retryJob } from "@/actions/admin";
 import { ResolveMaturityCcReviewForm } from "@/components/ResolveMaturityCcReviewForm";
-import { SubmitButton } from "@/components/SubmitButton";
+import { PendingButton } from "@/components/ui/pending-button";
 import { requireAdmin } from "@/lib/auth";
 import {
   isEmailDeferralCode,
   QUEUED_EMAIL_DAILY_BUDGET,
   QUEUED_EMAIL_MONTHLY_BUDGET,
 } from "@/lib/email/quota";
-import { dateTime } from "@/lib/format";
+import { count, dateTime, enumLabel } from "@/lib/format";
 import {
   parseJobDispatchHealth,
   type JobDispatchHealth,
@@ -46,7 +47,7 @@ function holdNotice(code: string, until: string) {
     case "EMAIL_RATE_LIMITED":
       return `Email sending is paused by Resend's rate limit until ${until}.`;
     case "EMAIL_BUDGET_DEFERRED":
-      return `Email sending is paused by the portal's own budget (${QUEUED_EMAIL_DAILY_BUDGET} a day and ${QUEUED_EMAIL_MONTHLY_BUDGET.toLocaleString("en-UG")} per 31 days, which keeps room for sign-in links) until ${until}.`;
+      return `Email sending is paused by the portal's own budget (${QUEUED_EMAIL_DAILY_BUDGET} a day and ${count(QUEUED_EMAIL_MONTHLY_BUDGET)} per 31 days, which keeps room for sign-in links) until ${until}.`;
     default:
       return `Email sending is paused (${code}) until ${until}.`;
   }
@@ -76,7 +77,10 @@ function WorkerTrigger({ health }: { health: JobDispatchHealth }) {
   return (
     <>
       <p>
-        Status: <strong>{health.status}</strong>
+        Status:{" "}
+        <strong>
+          {health.status === "ok" ? "OK" : enumLabel(health.status)}
+        </strong>
       </p>
       {health.problems.length + health.warnings.length > 0 && (
         <ul>
@@ -167,17 +171,17 @@ function WorkerRuns({ runs }: { runs: WorkerRun[] }) {
       <table>
         <thead>
           <tr>
-            <th>Started</th>
-            <th>Route</th>
-            <th>Trigger</th>
-            <th>Duration (s)</th>
-            <th>Claimed</th>
-            <th>Succeeded</th>
-            <th>Failed</th>
-            <th>Deferred</th>
-            <th>Unclaimable</th>
-            <th>Stop</th>
-            <th>Result</th>
+            <th scope="col">Started</th>
+            <th scope="col">Route</th>
+            <th scope="col">Trigger</th>
+            <th scope="col">Duration (s)</th>
+            <th scope="col">Claimed</th>
+            <th scope="col">Succeeded</th>
+            <th scope="col">Failed</th>
+            <th scope="col">Deferred</th>
+            <th scope="col">Unclaimable</th>
+            <th scope="col">Stop</th>
+            <th scope="col">Result</th>
           </tr>
         </thead>
         <tbody>
@@ -207,25 +211,31 @@ function WorkerRuns({ runs }: { runs: WorkerRun[] }) {
   );
 }
 
+export const metadata: Metadata = { title: "Jobs" };
+
 export default async function JobsPage() {
   await requireAdmin();
   const admin = createAdminClient();
   const now = new Date().toISOString();
-  const [{ data }, { data: flaggedJobsData }, healthResult, runsResult] =
-    await Promise.all([
-      admin
-        .from("jobs")
-        .select("*")
-        .order("created_at", { ascending: false })
-        .limit(250),
-      admin
-        .from("jobs")
-        .select("*")
-        .eq("cc_review_required", true)
-        .order("created_at", { ascending: false }),
-      admin.rpc("job_dispatch_health", { p_since_last_watchdog: false }),
-      admin.rpc("job_worker_recent_runs", { p_limit: 20 }),
-    ]);
+  const [
+    { data, error: jobsError },
+    { data: flaggedJobsData },
+    healthResult,
+    runsResult,
+  ] = await Promise.all([
+    admin
+      .from("jobs")
+      .select("*")
+      .order("created_at", { ascending: false })
+      .limit(250),
+    admin
+      .from("jobs")
+      .select("*")
+      .eq("cc_review_required", true)
+      .order("created_at", { ascending: false }),
+    admin.rpc("job_dispatch_health", { p_since_last_watchdog: false }),
+    admin.rpc("job_worker_recent_runs", { p_limit: 20 }),
+  ]);
   // Health and the run log are diagnostics: when either cannot be read the
   // page says so and still lists the jobs.
   const health = healthResult.error
@@ -247,7 +257,7 @@ export default async function JobsPage() {
   return (
     <>
       <p className="eyebrow">Durable side effects</p>
-      <h1 style={{ fontSize: "clamp(2.2rem,5vw,4rem)" }}>Jobs</h1>
+      <h1 className="page-title">Jobs</h1>
       {hold && (
         <p className="notice" role="status">
           {holdNotice(hold.code, dateTime(hold.until))}{" "}
@@ -301,101 +311,113 @@ export default async function JobsPage() {
           </p>
         )}
       </section>
-      <div className="table-wrap" style={{ marginTop: "2rem" }}>
-        <table>
-          <thead>
-            <tr>
-              <th>Created</th>
-              <th>Kind</th>
-              <th>Entity</th>
-              <th>Status</th>
-              <th>Attempts</th>
-              <th>Error code</th>
-              <th>Next check</th>
-              <th>CC review</th>
-              <th>Provider message</th>
-              <th>Action</th>
-            </tr>
-          </thead>
-          <tbody>
-            {visibleJobs.map((item) => (
-              <tr key={item.id}>
-                <td>{dateTime(item.created_at)}</td>
-                <td>{item.kind}</td>
-                <td>
-                  {item.entity_type} · {item.entity_id}
-                </td>
-                <td>{item.status}</td>
-                <td>
-                  {item.attempts}/{item.max_attempts}
-                </td>
-                <td>{item.last_error_code ?? "—"}</td>
-                <td>
-                  {item.status === "pending" &&
-                  isEmailDeferralCode(item.last_error_code)
-                    ? item.available_at > now
-                      ? dateTime(item.available_at)
-                      : "Ready — awaiting worker"
-                    : item.status === "failed"
-                      ? dateTime(item.available_at)
-                      : "—"}
-                </td>
-                <td>
-                  {item.cc_review_required
-                    ? "Team copy missed; review recipient"
-                    : "—"}
-                </td>
-                <td>
-                  {(item as { provider_message_id?: string | null })
-                    .provider_message_id ?? "—"}
-                </td>
-                <td>
-                  {item.cc_review_required && (
-                    <ResolveMaturityCcReviewForm jobId={item.id} />
-                  )}
-                  {item.last_error_code === "NEEDS_RECONCILIATION" ? (
-                    <>
-                      <form action={reconcileJobDelivery}>
-                        <input type="hidden" name="jobId" value={item.id} />
-                        <input
-                          type="hidden"
-                          name="outcome"
-                          value="confirmed_delivered"
-                        />
-                        <SubmitButton pendingLabel="Confirming…">
-                          Confirm delivered
-                        </SubmitButton>
-                      </form>
-                      <form action={reconcileJobDelivery}>
-                        <input type="hidden" name="jobId" value={item.id} />
-                        <input
-                          type="hidden"
-                          name="outcome"
-                          value="authorize_resend"
-                        />
-                        <SubmitButton pendingLabel="Authorizing…">
-                          Authorize resend
-                        </SubmitButton>
-                      </form>
-                    </>
-                  ) : (
-                    (["failed", "dead"].includes(item.status) ||
-                      (item.status === "pending" &&
-                        isEmailDeferralCode(item.last_error_code))) && (
-                      <form action={retryJob}>
-                        <input type="hidden" name="jobId" value={item.id} />
-                        <SubmitButton pendingLabel="Retrying…">
-                          Retry
-                        </SubmitButton>
-                      </form>
-                    )
-                  )}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <section style={{ marginTop: "2rem" }} aria-labelledby="all-jobs">
+        <h2 id="all-jobs">All jobs</h2>
+        {jobsError && (
+          <p className="notice" role="alert">
+            Jobs are unavailable.
+          </p>
+        )}
+        {visibleJobs.length ? (
+          <div className="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">Created</th>
+                  <th scope="col">Kind</th>
+                  <th scope="col">Entity</th>
+                  <th scope="col">Status</th>
+                  <th scope="col">Attempts</th>
+                  <th scope="col">Error code</th>
+                  <th scope="col">Next check</th>
+                  <th scope="col">CC review</th>
+                  <th scope="col">Provider message</th>
+                  <th scope="col">Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                {visibleJobs.map((item) => (
+                  <tr key={item.id}>
+                    <td>{dateTime(item.created_at)}</td>
+                    <td>{item.kind}</td>
+                    <td>
+                      {item.entity_type} · {item.entity_id}
+                    </td>
+                    <td>{enumLabel(item.status)}</td>
+                    <td>
+                      {item.attempts}/{item.max_attempts}
+                    </td>
+                    <td>{item.last_error_code ?? "—"}</td>
+                    <td>
+                      {item.status === "pending" &&
+                      isEmailDeferralCode(item.last_error_code)
+                        ? item.available_at > now
+                          ? dateTime(item.available_at)
+                          : "Ready — awaiting worker"
+                        : item.status === "failed"
+                          ? dateTime(item.available_at)
+                          : "—"}
+                    </td>
+                    <td>
+                      {item.cc_review_required
+                        ? "Team copy missed; review recipient"
+                        : "—"}
+                    </td>
+                    <td>
+                      {(item as { provider_message_id?: string | null })
+                        .provider_message_id ?? "—"}
+                    </td>
+                    <td>
+                      {item.cc_review_required && (
+                        <ResolveMaturityCcReviewForm jobId={item.id} />
+                      )}
+                      {item.last_error_code === "NEEDS_RECONCILIATION" ? (
+                        <>
+                          <form action={reconcileJobDelivery}>
+                            <input type="hidden" name="jobId" value={item.id} />
+                            <input
+                              type="hidden"
+                              name="outcome"
+                              value="confirmed_delivered"
+                            />
+                            <PendingButton variant="secondary" pendingLabel="Confirming…">
+                              Confirm delivered
+                            </PendingButton>
+                          </form>
+                          <form action={reconcileJobDelivery}>
+                            <input type="hidden" name="jobId" value={item.id} />
+                            <input
+                              type="hidden"
+                              name="outcome"
+                              value="authorize_resend"
+                            />
+                            <PendingButton variant="secondary" pendingLabel="Authorizing…">
+                              Authorize resend
+                            </PendingButton>
+                          </form>
+                        </>
+                      ) : (
+                        (["failed", "dead"].includes(item.status) ||
+                          (item.status === "pending" &&
+                            isEmailDeferralCode(item.last_error_code))) && (
+                          <form action={retryJob}>
+                            <input type="hidden" name="jobId" value={item.id} />
+                            <PendingButton variant="secondary" pendingLabel="Retrying…">
+                              Retry
+                            </PendingButton>
+                          </form>
+                        )
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          !jobsError && <p className="muted">No jobs yet.</p>
+        )}
+      </section>
     </>
   );
 }

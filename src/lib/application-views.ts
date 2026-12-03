@@ -48,18 +48,3 @@ export function invitationStatus(item: InvitationCard, now: number) {
         ? "expired"
         : "active";
 }
-
-// Explicit zones keep server rendering and browser hydration identical.
-export function applicationDate(value: string) {
-  return new Intl.DateTimeFormat("en-UG", {
-    dateStyle: "medium",
-    timeZone: "UTC",
-  }).format(new Date(value));
-}
-export function applicationDateTime(value: string) {
-  return new Intl.DateTimeFormat("en-UG", {
-    dateStyle: "medium",
-    timeStyle: "short",
-    timeZone: "Africa/Kampala",
-  }).format(new Date(value));
-}

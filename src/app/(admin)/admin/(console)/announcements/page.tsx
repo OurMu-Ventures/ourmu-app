@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 
 import { PartnerPortalCampaignControls } from "@/components/PartnerPortalCampaignControls";
@@ -7,6 +8,8 @@ import { dateTime } from "@/lib/format";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = { title: "Announcements" };
 
 export default async function AnnouncementsPage() {
   await requireAdmin();
@@ -46,7 +49,7 @@ export default async function AnnouncementsPage() {
   return (
     <>
       <p className="eyebrow">Partner communications</p>
-      <h1 style={{ fontSize: "clamp(2.2rem,5vw,4rem)" }}>Announcements</h1>
+      <h1 className="page-title">Announcements</h1>
       <h2>Partner Portal welcome email</h2>
       <p>
         One time launch note for active, non-test partner and admin accounts with a

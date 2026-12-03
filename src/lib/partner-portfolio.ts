@@ -240,6 +240,14 @@ const ORIGIN_LABELS: Record<string, string> = {
   hybrid: "Offline reinvestment",
 };
 
+export function investmentStatusLabel(status: string) {
+  return STATUS_LABELS[status] ?? status;
+}
+
+export function recordOriginLabel(origin: string) {
+  return ORIGIN_LABELS[origin] ?? origin;
+}
+
 export type PortfolioRecord = {
   id: string;
   title: string;
@@ -383,9 +391,9 @@ export function describeInvestment(
     cycleId: row.cycle_id,
     cycleName: cycle?.name ?? "Unknown cycle",
     termStart: cycle?.opens_at ?? null,
-    originLabel: ORIGIN_LABELS[row.record_origin] ?? row.record_origin,
+    originLabel: recordOriginLabel(row.record_origin),
     isTest: row.is_test,
-    statusLabel: STATUS_LABELS[row.status] ?? row.status,
+    statusLabel: investmentStatusLabel(row.status),
     state,
     principalUgx: Number(row.principal_ugx),
     valueUgx,

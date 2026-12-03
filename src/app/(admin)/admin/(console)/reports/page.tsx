@@ -1,7 +1,8 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { loadReportData } from "@/lib/admin-report";
 import { requireAdmin } from "@/lib/auth";
-import { date, monthYear, percent, ugx } from "@/lib/format";
+import { count, date, monthYear, percent, ugx } from "@/lib/format";
 import {
   change,
   monthlyTrend,
@@ -11,8 +12,6 @@ import {
 } from "@/lib/report-metrics";
 import { reportPeriod, reportSince } from "@/lib/report-period";
 import { createAdminClient } from "@/lib/supabase/admin";
-
-const count = (value: number) => value.toLocaleString("en-UG");
 
 // One headline figure, linked to the records behind it, with the comparison
 // period's figure and the change between the two.
@@ -44,6 +43,8 @@ function Metric({
   );
 }
 
+export const metadata: Metadata = { title: "Investment activity report" };
+
 export default async function ReportsPage({
   searchParams,
 }: {
@@ -60,7 +61,7 @@ export default async function ReportsPage({
   return (
     <>
       <p className="eyebrow">Reporting</p>
-      <h1 style={{ fontSize: "clamp(2.2rem,5vw,4rem)" }}>
+      <h1 className="page-title">
         Investment activity report
       </h1>
       <section className="period-report" aria-label="Period report">

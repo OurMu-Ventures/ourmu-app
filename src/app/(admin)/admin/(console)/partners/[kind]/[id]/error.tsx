@@ -8,15 +8,15 @@ export default function PartnerPortfolioError({
 }) {
   return (
     <div className="card" role="alert">
-      <h1>Portfolio unavailable</h1>
+      <h1 className="page-title">Portfolio unavailable</h1>
       <p>We couldn’t load this portfolio. Please try again.</p>
       <p className="admin-investment-filter-actions">
         <Button type="button" onClick={() => retry()}>
           Try again
         </Button>
-        <Link className="text-link" href="/admin/partners">
-          Find a partner
-        </Link>
+        <Button asChild variant="secondary">
+          <Link href="/admin/partners">Find a partner</Link>
+        </Button>
       </p>
     </div>
   );

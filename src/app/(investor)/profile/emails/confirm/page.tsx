@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 
 import { ConfirmPrimaryEmailForm } from "@/components/forms";
@@ -38,6 +39,8 @@ async function loadConfirmation(
   return { kind: "ready", token, newEmail: request.new_email, currentEmail: profileEmail };
 }
 
+export const metadata: Metadata = { title: "Primary email change" };
+
 // Deliberate-confirmation page for primary-email changes.
 export default async function ConfirmPrimaryEmailPage({
   searchParams,
@@ -52,7 +55,7 @@ export default async function ConfirmPrimaryEmailPage({
     return (
       <>
         <p className="eyebrow">Primary email change</p>
-        <h1 style={{ fontSize: "clamp(2.2rem,5vw,4rem)" }}>
+        <h1 className="page-title">
           Different account
         </h1>
         <p className="notice">
@@ -66,7 +69,7 @@ export default async function ConfirmPrimaryEmailPage({
     return (
       <>
         <p className="eyebrow">Primary email change</p>
-        <h1 style={{ fontSize: "clamp(2.2rem,5vw,4rem)" }}>Already complete</h1>
+        <h1 className="page-title">Already complete</h1>
         <p className="notice">
           This change is already complete. Sign in with your primary email.
         </p>
@@ -77,7 +80,7 @@ export default async function ConfirmPrimaryEmailPage({
     return (
       <>
         <p className="eyebrow">Primary email change</p>
-        <h1 style={{ fontSize: "clamp(2.2rem,5vw,4rem)" }}>Link expired</h1>
+        <h1 className="page-title">Link expired</h1>
         <p className="notice">
           This confirmation link expired on {dateTime(status.expiresAt)}.
           Request the change again from{" "}
@@ -90,7 +93,7 @@ export default async function ConfirmPrimaryEmailPage({
     return (
       <>
         <p className="eyebrow">Primary email change</p>
-        <h1 style={{ fontSize: "clamp(2.2rem,5vw,4rem)" }}>Confirm new email</h1>
+        <h1 className="page-title">Confirm new email</h1>
         <p className="muted">
           Opening this link changed nothing. The change completes only when you
           choose Confirm below while signed in with a fresh sign-in (issued
@@ -109,7 +112,7 @@ export default async function ConfirmPrimaryEmailPage({
   return (
     <>
       <p className="eyebrow">Primary email change</p>
-      <h1 style={{ fontSize: "clamp(2.2rem,5vw,4rem)" }}>
+      <h1 className="page-title">
         Confirmation link invalid
       </h1>
       <p className="notice">

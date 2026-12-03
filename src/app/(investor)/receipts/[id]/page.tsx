@@ -1,5 +1,9 @@
+import type { Metadata } from "next";
 import { getReceiptDownloadUrl } from "@/actions/receipts";
 import { requireInvestor } from "@/lib/auth";
+import { Button } from "@/components/ui/button";
+
+export const metadata: Metadata = { title: "Receipt" };
 
 export default async function ReceiptPage({
   params,
@@ -12,15 +16,17 @@ export default async function ReceiptPage({
   return (
     <>
       <p className="eyebrow">Investment receipt</p>
-      <h1 style={{ fontSize: "clamp(2.2rem,5vw,4rem)" }}>Receipt</h1>
+      <h1 className="page-title">Receipt</h1>
       {url ? (
         <>
           <p>
             Your receipt is ready. The download link expires after 60 seconds.
           </p>
-          <a className="button" href={url} rel="noreferrer">
-            Download receipt PDF
-          </a>
+          <Button asChild>
+            <a href={url} rel="noreferrer">
+              Download receipt PDF
+            </a>
+          </Button>
         </>
       ) : (
         <p className="notice">

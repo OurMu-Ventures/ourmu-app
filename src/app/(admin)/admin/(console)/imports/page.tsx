@@ -1,12 +1,15 @@
+import type { Metadata } from "next";
 import { ImportAcceptanceForm } from "@/components/forms";
 import { requireAdmin } from "@/lib/auth";
-import { dateTime, ugx } from "@/lib/format";
+import { dateTime, enumLabel, ugx } from "@/lib/format";
 import { createAdminClient } from "@/lib/supabase/admin";
+
+export const metadata: Metadata = { title: "Data imports" };
 
 export default async function ImportsPage() {
   await requireAdmin();
   const admin = createAdminClient();
-  const [{ data: batches }, { data: summaries }] = await Promise.all([
+  const [{ data: batches, error: batchesError }, { data: summaries }] = await Promise.all([
     admin
       .from("import_batches")
       .select("*")
@@ -19,7 +22,7 @@ export default async function ImportsPage() {
   return (
     <>
       <p className="eyebrow">Controlled production migration</p>
-      <h1 style={{ fontSize: "clamp(2.2rem,5vw,4rem)" }}>Data imports</h1>
+      <h1 className="page-title">Data imports</h1>
       {(batches ?? []).map((batch) => (
         <article
           className="card"
@@ -34,7 +37,7 @@ export default async function ImportsPage() {
                 distinct placements · {batch.partner_count} partners
               </p>
             </div>
-            <span className="badge">{batch.status}</span>
+            <span className="badge">{enumLabel(batch.status)}</span>
           </div>
           <div className="grid">
             <p>
@@ -52,8 +55,14 @@ export default async function ImportsPage() {
           )}
         </article>
       ))}
-      {!batches?.length && (
-        <p className="notice">No production import has been staged.</p>
+      {batchesError ? (
+        <p className="notice" role="alert">
+          Data imports are unavailable.
+        </p>
+      ) : (
+        !batches?.length && (
+          <p className="muted">No production import has been staged.</p>
+        )
       )}
       {Boolean(summaries?.length) && (
         <section className="table-wrap">

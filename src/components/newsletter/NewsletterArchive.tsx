@@ -15,7 +15,7 @@ export function NewsletterArchive({ basePath, eyebrow, lead }: {
       <div className="page-head">
         <div>
           <p className="eyebrow">{eyebrow}</p>
-          <h1 style={{ fontSize: "clamp(2.2rem,5vw,4rem)" }}>Newsletters</h1>
+          <h1 className="page-title">Newsletters</h1>
           <p className="lead">{lead}</p>
         </div>
       </div>

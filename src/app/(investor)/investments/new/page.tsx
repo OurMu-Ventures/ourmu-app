@@ -1,11 +1,15 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { accountHref } from "@/lib/investment-account-context";
 import { resolveInvestmentAccount } from "@/lib/investment-accounts";
 import { InvestmentRequestForm } from "@/components/forms";
 import { effectiveInvestmentLimit } from "@/lib/investment-limits";
 import { requireInvestor } from "@/lib/auth";
-import { date, dateTime } from "@/lib/format";
+import { InfoHint } from "@/components/InfoHint";
+import { bpsToPercent, date, dateTime } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
+
+export const metadata: Metadata = { title: "New investment" };
 
 export default async function NewInvestmentPage({
   searchParams = Promise.resolve({}),
@@ -19,7 +23,8 @@ export default async function NewInvestmentPage({
   if (!selected || selected.archived_at)
     return (
       <>
-        <h1>Choose an investment account</h1>
+        <p className="eyebrow">New investment</p>
+        <h1 className="page-title">Choose an investment account</h1>
         <p>Select the account for this investment.</p>
         <div className="cycle-list">
           {accounts
@@ -59,21 +64,24 @@ export default async function NewInvestmentPage({
   if (!cycle)
     return (
       <>
-        <h1 style={{ fontSize: "3rem" }}>No cycle is open.</h1>
+        <p className="eyebrow">New investment</p>
+        <h1 className="page-title">No cycle is open</h1>
         <p>OURMU will email approved partners when a new cycle is available.</p>
       </>
     );
   if (!kin)
     return (
       <>
-        <h1 style={{ fontSize: "3rem" }}>Complete your profile first.</h1>
+        <p className="eyebrow">New investment</p>
+        <h1 className="page-title">Complete your profile first</h1>
         <p>Next-of-kin details are required for the final agreement.</p>
       </>
     );
   if (profile.kyc_status !== "verified")
     return (
       <>
-        <h1 style={{ fontSize: "3rem" }}>KYC verification is required.</h1>
+        <p className="eyebrow">New investment</p>
+        <h1 className="page-title">KYC verification is required</h1>
         <p>
           An administrator must complete offline verification before you can
           invest.
@@ -86,11 +94,17 @@ export default async function NewInvestmentPage({
   return (
     <>
       <p className="eyebrow">New investment</p>
-      <h1 style={{ fontSize: "clamp(2.2rem,5vw,4rem)" }}>{cycle.name}</h1>
+      <h1 className="page-title">{cycle.name}</h1>
       <div className="grid">
         <article className="card">
-          <p className="muted">Projected return</p>
-          <p className="stat">30%</p>
+          <p className="muted">
+            Projected return{" "}
+            <InfoHint
+              label="How the projected return rate works"
+              text="The rate applied to principal to estimate the payout. This is a projection, not a guarantee."
+            />
+          </p>
+          <p className="stat">{bpsToPercent(cycle.projected_return_bps)}%</p>
         </article>
         <article className="card">
           <p className="muted">Maturity</p>

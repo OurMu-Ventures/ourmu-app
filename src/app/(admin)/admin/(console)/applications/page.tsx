@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { ApplicationsWorkspace } from "@/components/ApplicationsWorkspace";
 import { requireAdmin } from "@/lib/auth";
 import {
@@ -6,6 +7,8 @@ import {
   applicationView,
 } from "@/lib/application-views";
 import { createAdminClient } from "@/lib/supabase/admin";
+
+export const metadata: Metadata = { title: "Applications" };
 
 export default async function ApplicationsPage({
   searchParams,

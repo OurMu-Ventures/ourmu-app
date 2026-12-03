@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { accountHref, resolveInvestmentAccount } from "@/lib/investment-accounts";
 import Link from "next/link";
 import { investmentReturnView } from "@/lib/actual-returns";
@@ -13,6 +14,7 @@ import { Button } from "@/components/ui/button";
 import { PendingButton } from "@/components/ui/pending-button";
 import { LinkStatus } from "@/components/ui/link-status";
 import { date, dateTime } from "@/lib/format";
+import { investmentStatusLabel } from "@/lib/partner-portfolio";
 import {
   canChooseMaturity,
   investmentCycleTitle,
@@ -22,6 +24,8 @@ import {
   pendingReinvestmentCycle,
 } from "@/lib/investments";
 import { createClient } from "@/lib/supabase/server";
+
+export const metadata: Metadata = { title: "Overview" };
 
 export default async function DashboardPage({ searchParams = Promise.resolve({}) }: { searchParams?: Promise<{ account?: string }> } = {}) {
   const profile = await requireInvestor();
@@ -82,7 +86,7 @@ export default async function DashboardPage({ searchParams = Promise.resolve({})
   return (
     <>
       <p className="eyebrow">{selected?.name ?? "All accounts"}</p>
-      <h1 style={{ fontSize: "clamp(2.2rem,5vw,4rem)" }}>
+      <h1 className="page-title">
         Good day, {profile.legal_name.split(" ")[0]}.
       </h1>
       {profile.is_test && (
@@ -96,7 +100,7 @@ export default async function DashboardPage({ searchParams = Promise.resolve({})
         <div className="notice">
           <strong>Finish onboarding.</strong> KYC verification and next-of-kin
           details are required before requesting an investment.{" "}
-          <Link href="/profile">
+          <Link className="text-link" href="/profile">
             Complete profile <LinkStatus label="Opening profile" />
           </Link>
         </div>
@@ -117,7 +121,7 @@ export default async function DashboardPage({ searchParams = Promise.resolve({})
           {cycle && eligible && (
             <Button asChild>
               <Link href={accountHref("/investments/new", selected?.id ?? null)}>
-                Make an Investment{" "}
+                Make an investment{" "}
                 <LinkStatus label="Opening investment form" />
               </Link>
             </Button>
@@ -206,9 +210,7 @@ export default async function DashboardPage({ searchParams = Promise.resolve({})
                   status: item.status,
                   statusLabel: paid
                     ? "Reported paid"
-                    : item.status === "active"
-                      ? "Active"
-                      : item.status,
+                    : investmentStatusLabel(item.status),
                   principalUgx: item.principal_ugx,
                   isPaid: paid,
                   returnBasis: returns.basis,

@@ -1,13 +1,18 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { requireAdmin } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { date, ugx } from "@/lib/format";
+import { date, enumLabel, ugx } from "@/lib/format";
 import { cycleActualReturnUgx } from "@/lib/actual-returns";
 import {
   OfflineAuthorizationForm,
   OfflineCompletionForm,
   OfflineRevocationForm,
 } from "@/components/offline-reinvestment-forms";
+
+export const metadata: Metadata = {
+  title: "Offline reinvestment authorizations",
+};
 
 export default async function OfflineReinvestmentsPage({
   searchParams,
@@ -77,16 +82,20 @@ export default async function OfflineReinvestmentsPage({
     now < Date.parse(cycle.closes_at);
   return (
     <>
+      <p className="back-link">
+        <Link className="text-link" href="/admin/maturities?tab=reinvestments">
+          ← Back to reinvestments
+        </Link>
+      </p>
       <p className="eyebrow">Maturity review</p>
-      <h1>Offline reinvestment authorizations</h1>
+      <h1 className="page-title">
+        Offline reinvestment authorizations
+      </h1>
       <p>
         Record retained offline evidence for an unclaimed imported partner, then
         review completion. The investment stays with the legacy partner
         identity. A login and email are not required.
       </p>
-      <Link href="/admin/maturities?tab=reinvestments">
-        Back to reinvestments
-      </Link>
       <section className="card" style={{ marginTop: "1rem" }}>
         <h2>Record an authorization</h2>
         <form method="get">
@@ -172,7 +181,7 @@ export default async function OfflineReinvestmentsPage({
             {ugx(item.amount_ugx)}
           </h3>
           <p>
-            {item.status} · destination {item.investment_cycles?.name} ·
+            {enumLabel(item.status)} · destination {item.investment_cycles?.name} ·
             agreement {item.agreement_versions?.version}
           </p>
           <p>
@@ -200,12 +209,31 @@ export default async function OfflineReinvestmentsPage({
           )}
         </article>
       ))}
-      <nav aria-label="Offline authorization pages">
-        {page > 1 && <Link href={`?page=${page - 1}`}>Previous page</Link>}{" "}
-        {records?.length === 25 && (
-          <Link href={`?page=${page + 1}`}>Next page</Link>
-        )}
-      </nav>
+      {!records?.length && (
+        <p className="muted">
+          {page > 1
+            ? "No authorizations on this page."
+            : "No offline authorizations recorded yet."}
+        </p>
+      )}
+      {(page > 1 || records?.length === 25) && (
+        <nav
+          className="admin-investment-pagination"
+          aria-label="Offline authorization pages"
+        >
+          {page > 1 && (
+            <Link className="button-secondary" href={`?page=${page - 1}`}>
+              Previous
+            </Link>
+          )}
+          <span className="muted">Page {page}</span>
+          {records?.length === 25 && (
+            <Link className="button-secondary" href={`?page=${page + 1}`}>
+              Next
+            </Link>
+          )}
+        </nav>
+      )}
     </>
   );
 }

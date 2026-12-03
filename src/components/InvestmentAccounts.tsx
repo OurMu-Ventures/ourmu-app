@@ -8,9 +8,8 @@ import {
   moveInvestmentAccount,
   saveInvestmentAccount,
 } from "@/actions/investment-accounts";
-import { SubmitButton } from "@/components/SubmitButton";
 import { StateMessage } from "@/components/StateMessage";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import { PendingButton } from "@/components/ui/pending-button";
 import { initialActionState } from "@/lib/validation";
 
@@ -59,7 +58,10 @@ export function InvestmentAccountSwitcher({
           ))}
         </select>
       </label>
-      <Link href={`/accounts?account=${encodeURIComponent(selected)}`}>
+      <Link
+        className="text-link"
+        href={`/accounts?account=${encodeURIComponent(selected)}`}
+      >
         Manage accounts
       </Link>
     </div>
@@ -86,18 +88,18 @@ export function InvestmentAccountForm({ account }: { account?: Account }) {
       </label>
       {!account?.archived_at && (
         <div className="account-actions">
-          <SubmitButton className={buttonVariants()} pendingLabel="Saving…">
+          <PendingButton pendingLabel="Saving…">
             {account ? "Save name" : "Open account"}
-          </SubmitButton>
+          </PendingButton>
           {account && !account.is_default && (
-            <SubmitButton
-              className={buttonVariants({ variant: "secondary" })}
+            <PendingButton
+              variant="secondary"
               pendingLabel="Archiving…"
               name="archive"
               value="true"
             >
               Archive account
-            </SubmitButton>
+            </PendingButton>
           )}
         </div>
       )}

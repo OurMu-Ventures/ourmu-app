@@ -3,9 +3,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   applicationPage,
   applicationView,
-  applicationDate,
-  applicationDateTime,
 } from "@/lib/application-views";
+import { date, dateTime } from "@/lib/format";
 const state = vi.hoisted(() => ({
   calls: [] as unknown[][],
   count: 26,
@@ -166,8 +165,8 @@ describe("applications data and routing", () => {
 });
 
 it("formats calendar dates and activity timestamps consistently across time zones", () => {
-  expect(applicationDate("1990-01-01")).toBe("1 Jan 1990");
-  expect(applicationDateTime("2026-10-15T10:00:00Z")).toBe(
+  expect(date("1990-01-01")).toBe("1 Jan 1990");
+  expect(dateTime("2026-10-15T10:00:00Z")).toBe(
     "15 Oct 2026, 13:00",
   );
 });

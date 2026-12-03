@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { date, dateTime } from "@/lib/format";
+import { date, dateTime, ugxWhole, units, unitsSummary } from "@/lib/format";
 
 // Vercel runs in UTC; developer machines may sit behind or ahead of it.
 const ZONES = ["UTC", "America/Los_Angeles", "Pacific/Kiritimati"];
@@ -58,5 +58,21 @@ describe("dateTime", () => {
       // Mid-year, while Los Angeles observes daylight saving time.
       expect(dateTime("2026-06-30T09:15:00.000Z")).toBe("30 Jun 2026, 12:15");
     });
+  });
+});
+
+describe("ugxWhole", () => {
+  it("states whole-shilling limits without decimals", () => {
+    expect(ugxWhole(125_000)).toBe("UGX 125,000");
+  });
+});
+
+describe("unitsSummary", () => {
+  it("rounds summary unit counts to at most two decimals", () => {
+    expect(unitsSummary("1234.567891")).toBe("1,234.56");
+    // A nearly full cycle must not read as full.
+    expect(unitsSummary("999.996")).toBe("999.99");
+    expect(unitsSummary(500)).toBe("500");
+    expect(units("1234.567891")).toBe("1,234.567891");
   });
 });

@@ -26,4 +26,10 @@ describe("buttonVariants", () => {
       "bg-[var(--danger)]",
     );
   });
+
+  it("drops the base transparent border when a variant sets one", () => {
+    const classes = buttonVariants({ variant: "secondary" }).split(" ");
+    expect(classes).toContain("border-[var(--ink)]");
+    expect(classes).not.toContain("border-transparent");
+  });
 });

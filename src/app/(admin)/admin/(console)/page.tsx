@@ -1,11 +1,14 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { resolveClosure } from "@/actions/admin";
 import { NewsletterReadingAnalytics } from "@/components/NewsletterReadingAnalytics";
-import { SubmitButton } from "@/components/SubmitButton";
+import { PendingButton } from "@/components/ui/pending-button";
 import { kampalaDate } from "@/lib/actual-returns";
 import { requireAdmin } from "@/lib/auth";
-import { ugx, units } from "@/lib/format";
+import { ugx, unitsSummary } from "@/lib/format";
 import { createAdminClient } from "@/lib/supabase/admin";
+
+export const metadata: Metadata = { title: "Admin overview" };
 
 export default async function AdminPage() {
   const profile = await requireAdmin();
@@ -116,9 +119,11 @@ export default async function AdminPage() {
   return (
     <>
       <p className="eyebrow">Operations</p>
-      <h1 style={{ fontSize: "clamp(2.2rem,5vw,4rem)" }}>Admin overview</h1>
+      <h1 className="page-title">Admin overview</h1>
       <p>
-        <Link href="/admin/reports">Open the investment activity report</Link>
+        <Link className="text-link" href="/admin/reports">
+          Open the investment activity report
+        </Link>
       </p>
       {returnsRequired.length > 0 && (
         <div className="notice actual-return-required" role="alert">
@@ -137,6 +142,7 @@ export default async function AdminPage() {
         <article className="card">
           <p className="muted">Awaiting activation</p>
           <p className="stat">{awaitingActivation ?? 0}</p>
+          <Link href="/admin/activations">Review activations</Link>
           <p>
             Oldest pending: <strong>{oldestPendingAge}</strong>
           </p>
@@ -158,12 +164,13 @@ export default async function AdminPage() {
         <article className="card">
           <p className="muted">Failed jobs</p>
           <p className="stat">{failed ?? 0}</p>
+          <Link href="/admin/jobs">View jobs</Link>
         </article>
         <article className="card">
           <p className="muted">Open-cycle capacity</p>
           <p className="stat">
             {cycle
-              ? `${units(used)} / ${units(cycle.capacity_units ?? 0)} units`
+              ? `${unitsSummary(used)} / ${unitsSummary(cycle.capacity_units ?? 0)} units`
               : "—"}
           </p>
         </article>
@@ -215,9 +222,9 @@ export default async function AdminPage() {
                     <option value="declined">Decline and restore access</option>
                   </select>
                 </label>
-                <SubmitButton className="button" pendingLabel="Recording…">
+                <PendingButton pendingLabel="Recording…">
                   Record outcome
-                </SubmitButton>
+                </PendingButton>
               </form>
             </div>
           );

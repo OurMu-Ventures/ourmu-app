@@ -35,7 +35,7 @@ import { AmountInput } from "@/components/AmountInput";
 import { StateMessage } from "@/components/StateMessage";
 import { Button } from "@/components/ui/button";
 import { DEFAULT_INVESTMENT_LIMIT_UGX } from "@/lib/investment-limits";
-import { dateTime, ugx } from "@/lib/format";
+import { dateTime, ugx, ugxWhole } from "@/lib/format";
 import {
   AGREEMENT_TEMPLATE,
   AGREEMENT_TITLE,
@@ -268,7 +268,7 @@ export function AccountEmailsPanel({
   return (
     <div>
       <div className="table-wrap">
-        <table>
+        <table className="nowrap-table">
           <thead>
             <tr>
               <th>Email</th>
@@ -439,7 +439,7 @@ export function InvestmentRequestForm({
     : !INVESTMENT_AMOUNT_PATTERN.test(principal)
       ? "Enter a whole number of shillings."
       : Number(principal) < MIN_INVESTMENT_UGX || Number(principal) > limitUgx
-        ? `Enter an amount between ${ugx(MIN_INVESTMENT_UGX)} and ${ugx(limitUgx)}.`
+        ? `Enter an amount between ${ugxWhole(MIN_INVESTMENT_UGX)} and ${ugxWhole(limitUgx)}.`
         : "";
   const showAmountError = amountTouched && Boolean(amountError);
   const agreementAcceptance = useRef<HTMLInputElement>(null);
@@ -475,14 +475,14 @@ export function InvestmentRequestForm({
           </small>
         )}
         <small id={amountHintId} className="muted">
-          Minimum UGX 125,000; maximum {ugx(limitUgx)} per cycle. Fractional
+          Minimum {ugxWhole(MIN_INVESTMENT_UGX)}; maximum {ugxWhole(limitUgx)} per cycle. Fractional
           units are calculated automatically.
         </small>
       </label>
       <div aria-live="polite">
         {principal && !amountError && (
           <p className="muted">
-            Amount to reserve <strong>{`UGX ${Number(principal).toLocaleString("en-UG")}`}</strong>
+            Amount to reserve <strong>{ugx(principal)}</strong>
           </p>
         )}
       </div>
@@ -725,7 +725,7 @@ const capacityError = (capacity: string) =>
   amountRuleError(
     amountValue(capacity),
     { decimals: 2, min: 125_000 },
-    "Enter a capacity of at least UGX 125,000 with at most two decimal places.",
+    `Enter a capacity of at least ${ugx(125_000)} with at most two decimal places.`,
   );
 
 export function CycleForm() {
@@ -913,7 +913,7 @@ export function MaturityEmailContactsForm({
         Team email addresses (one per line)
         <textarea name="contacts" defaultValue={contacts.join("\n")} rows={4} />
       </label>
-      <label>
+      <label className="checkbox">
         <input name="enabled" type="checkbox" defaultChecked={enabled} /> Enable
         maturity email copies and team replies
       </label>

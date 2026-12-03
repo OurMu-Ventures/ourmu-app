@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { accountHref, resolveInvestmentAccount } from "@/lib/investment-accounts";
 import Link from "next/link";
 import { cancelInvestment } from "@/actions/investments";
@@ -7,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { LinkStatus } from "@/components/ui/link-status";
 import { investmentReturnView } from "@/lib/actual-returns";
 import { requireInvestor } from "@/lib/auth";
+import { investmentStatusLabel } from "@/lib/partner-portfolio";
 import {
   canChooseMaturity,
   investmentCycleTitle,
@@ -15,6 +17,8 @@ import {
   pendingReinvestmentCycle,
 } from "@/lib/investments";
 import { createClient } from "@/lib/supabase/server";
+
+export const metadata: Metadata = { title: "Investments" };
 
 export default async function InvestmentsPage({ searchParams = Promise.resolve({}) }: { searchParams?: Promise<{ account?: string }> } = {}) {
   const profile = await requireInvestor();
@@ -34,11 +38,11 @@ export default async function InvestmentsPage({ searchParams = Promise.resolve({
       <div className="page-head">
         <div>
           <p className="eyebrow">{selected?.name ?? "All accounts"}</p>
-          <h1 style={{ fontSize: "clamp(2.2rem,5vw,4rem)" }}>Investments</h1>
+          <h1 className="page-title">Investments</h1>
         </div>
         <Button asChild>
           <Link href={accountHref("/investments/new", selected?.id ?? null)}>
-            Make an Investment <LinkStatus label="Opening investment form" />
+            Make an investment <LinkStatus label="Opening investment form" />
           </Link>
         </Button>
       </div>
@@ -71,7 +75,7 @@ export default async function InvestmentsPage({ searchParams = Promise.resolve({
                 statusLabel:
                   item.payout_basis === "reported_paid"
                     ? "Reported paid"
-                    : item.status,
+                    : investmentStatusLabel(item.status),
                 principalUgx: item.principal_ugx,
                 isPaid: item.payout_basis === "reported_paid",
                 returnBasis: returns.basis,

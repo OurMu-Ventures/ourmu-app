@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 
 import { MagicLinkForm } from "@/components/forms";
@@ -132,17 +133,10 @@ export function AuthStartClient() {
   if (status.name === "invalid" || status.name === "failed") {
     return (
       <div>
-        <div className="card" style={{ marginBottom: "1rem" }}>
-          <p className="error" role="alert">
-            This link has already been used or has expired. For your security,
-            each sign-in link works once.
-          </p>
-          {error && (
-            <p className="muted" role="status">
-              {error}
-            </p>
-          )}
-        </div>
+        <p className="error" role="alert">
+          {error ??
+            "This link has already been used or has expired. For your security, each sign-in link works once."}
+        </p>
         <div className="card">
           <MagicLinkForm submitLabel="Email me a fresh link" />
         </div>
@@ -166,7 +160,7 @@ export function AuthStartClient() {
       </div>
       <p className="muted" style={{ fontSize: "0.875rem" }}>
         Need a new link?{" "}
-        <a href="/login">Request one from the login page</a>.
+        <Link href="/login">Request one from the login page</Link>.
       </p>
     </div>
   );

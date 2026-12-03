@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { AdminPayoutDestinationForm } from "@/components/admin-payout-destination-form";
 import { beginMaturityProcessing } from "@/actions/maturity";
@@ -5,13 +6,13 @@ import {
   MaturityFulfillmentForm,
   MaturityReopenForm,
 } from "@/components/maturity-forms";
-import { SubmitButton } from "@/components/SubmitButton";
+import { PendingButton } from "@/components/ui/pending-button";
 import { requireAdmin } from "@/lib/auth";
 import {
   cycleActualReturnUgx,
   formatBpsPercent,
 } from "@/lib/actual-returns";
-import { dateTime, ugx } from "@/lib/format";
+import { dateTime, enumLabel, ugx } from "@/lib/format";
 import {
   safeFulfilledSplits,
   UNAVAILABLE_MATURITY_AMOUNTS,
@@ -76,6 +77,8 @@ async function revealDestination(
   };
 }
 
+export const metadata: Metadata = { title: "Maturity instructions" };
+
 export default async function AdminMaturitiesPage({
   searchParams,
 }: { searchParams?: Promise<{ tab?: string; page?: string }> }) {
@@ -131,7 +134,7 @@ export default async function AdminMaturitiesPage({
   return (
     <>
       <p className="eyebrow">Maturity review</p>
-      <h1 style={{ fontSize: "clamp(2.2rem,5vw,4rem)" }}>
+      <h1 className="page-title">
         Maturity instructions
       </h1>
       <p className="notice">
@@ -230,10 +233,10 @@ export default async function AdminMaturitiesPage({
                   {alreadyPaid
                     ? "Reported paid"
                     : item.needs_resolution
-                      ? "needs resolution"
+                      ? "Needs resolution"
                       : awaitingConfirmation
-                        ? "awaiting partner"
-                        : item.status}
+                        ? "Awaiting partner"
+                        : enumLabel(item.status)}
                 </span>
               </div>
               {instructionTerms && <p className="muted">{instructionTerms}</p>}
@@ -339,9 +342,9 @@ export default async function AdminMaturitiesPage({
                 !item.needs_resolution && (
                   <form action={beginMaturityProcessing}>
                     <input type="hidden" name="instructionId" value={item.id} />
-                    <SubmitButton pendingLabel="Working…">
+                    <PendingButton variant="secondary" pendingLabel="Working…">
                       Begin processing (locks revisions)
-                    </SubmitButton>
+                    </PendingButton>
                   </form>
                 )}
               {!alreadyPaid &&
@@ -422,11 +425,7 @@ export default async function AdminMaturitiesPage({
           );
         }),
       )}
-      {!items.length && (
-        <article className="card">
-          <p className="muted">No instructions in this view.</p>
-        </article>
-      )}
+      {!items.length && <p className="muted">No instructions in this view.</p>}
       <nav aria-label="Maturity pagination" className="admin-investment-pagination">
         {page > 1 && <Link className="button-secondary" href={`/admin/maturities?tab=${tab}&page=${page - 1}`}>Previous</Link>}
         <span>Page {page} · {count ?? 0} instructions</span>

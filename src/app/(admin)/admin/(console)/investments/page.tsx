@@ -1,12 +1,15 @@
+import type { Metadata } from "next";
 import Form from "next/form";
 import Link from "next/link";
 
 import { getReceiptDownloadUrl } from "@/actions/receipts";
 import { PartnerSearchForm } from "@/components/PartnerSearchForm";
+import { Button } from "@/components/ui/button";
 import { requireAdmin } from "@/lib/auth";
-import { date, dateTime, ugx, units } from "@/lib/format";
+import { date, dateTime, enumLabel, ugx, units } from "@/lib/format";
 import {
   filterPartners,
+  investmentStatusLabel,
   parsePage,
   parsePartnerFilter,
   portfolioHref,
@@ -48,6 +51,8 @@ function investmentsHref(filters: {
 function single<T>(value: T | T[] | null) {
   return Array.isArray(value) ? value[0] : value;
 }
+
+export const metadata: Metadata = { title: "Investments" };
 
 export default async function AdminInvestmentsPage({
   searchParams,
@@ -117,7 +122,7 @@ export default async function AdminInvestmentsPage({
   return (
     <>
       <p className="eyebrow">Partner investment records</p>
-      <h1 style={{ fontSize: "clamp(2.2rem,5vw,4rem)" }}>Investments</h1>
+      <h1 className="page-title">Investments</h1>
       <p className="notice">
         Browse all partner investment records. Review and activate pending
         reservations on the <Link href="/admin/activations">Activations</Link>{" "}
@@ -125,7 +130,7 @@ export default async function AdminInvestmentsPage({
       </p>
 
       <section className="card" aria-labelledby="find-portfolio">
-        <h2 id="find-portfolio" style={{ fontSize: "1.4rem" }}>
+        <h2 id="find-portfolio">
           Find a partner&rsquo;s portfolio
         </h2>
         <PartnerSearchForm
@@ -297,7 +302,7 @@ export default async function AdminInvestmentsPage({
                         ` · Reported payout ${ugx(item.reported_payout_ugx)}`}
                     </p>
                   </div>
-                  <span className="badge">{item.status}</span>
+                  <span className="badge">{investmentStatusLabel(item.status)}</span>
                 </div>
                 <p className="admin-investment-filter-actions">
                   {owner && (
@@ -377,19 +382,21 @@ async function ReceiptAdminLine({
   if (receipt.pdf_status !== "ready") {
     return (
       <p className="muted">
-        Receipt {receipt.receipt_number}: {receipt.pdf_status}
+        Receipt {receipt.receipt_number}: {enumLabel(receipt.pdf_status)}
       </p>
     );
   }
   const url = await getReceiptDownloadUrl(receipt.id);
   if (!url) {
-    return <p className="muted">Receipt {receipt.receipt_number}: ready</p>;
+    return <p className="muted">Receipt {receipt.receipt_number}: Ready</p>;
   }
   return (
     <p>
-      <a className="button" href={url} rel="noreferrer">
-        Download receipt {receipt.receipt_number}
-      </a>
+      <Button asChild>
+        <a href={url} rel="noreferrer">
+          Download receipt {receipt.receipt_number}
+        </a>
+      </Button>
     </p>
   );
 }

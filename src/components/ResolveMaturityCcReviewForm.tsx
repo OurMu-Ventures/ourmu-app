@@ -4,7 +4,7 @@ import { useActionState } from "react";
 
 import { resolveMaturityCcReview } from "@/actions/admin";
 import { StateMessage } from "@/components/StateMessage";
-import { SubmitButton } from "@/components/SubmitButton";
+import { PendingButton } from "@/components/ui/pending-button";
 import { initialActionState } from "@/lib/validation";
 
 export function ResolveMaturityCcReviewForm({ jobId }: { jobId: string }) {
@@ -16,7 +16,9 @@ export function ResolveMaturityCcReviewForm({ jobId }: { jobId: string }) {
   return (
     <form action={action}>
       <input type="hidden" name="jobId" value={jobId} />
-      <SubmitButton pendingLabel="Saving…">Mark CC reviewed</SubmitButton>
+      <PendingButton variant="secondary" pendingLabel="Saving…">
+        Mark CC reviewed
+      </PendingButton>
       <StateMessage state={state} />
     </form>
   );

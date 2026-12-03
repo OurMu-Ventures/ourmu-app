@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 
 import { AccountEmailsPanel, NextOfKinForm } from "@/components/forms";
@@ -6,10 +7,12 @@ import {
   StandingTermsRevokeForm,
 } from "@/components/maturity-forms";
 import { requireInvestor } from "@/lib/auth";
-import { dateTime } from "@/lib/format";
+import { dateTime, enumLabel } from "@/lib/format";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { Button } from "@/components/ui/button";
+
+export const metadata: Metadata = { title: "Profile" };
 
 export default async function ProfilePage() {
   const profile = await requireInvestor();
@@ -56,7 +59,7 @@ export default async function ProfilePage() {
   return (
     <>
       <p className="eyebrow">Profile and contract contact</p>
-      <h1 style={{ fontSize: "clamp(2.2rem,5vw,4rem)" }}>
+      <h1 className="page-title">
         {profile.legal_name}
       </h1>
       <div className="grid">
@@ -73,7 +76,7 @@ export default async function ProfilePage() {
         <article className="card">
           <h2>KYC</h2>
           <p>
-            <span className="badge">{profile.kyc_status}</span>
+            <span className="badge">{enumLabel(profile.kyc_status)}</span>
           </p>
           <p className="muted">Verification is performed offline.</p>
         </article>
