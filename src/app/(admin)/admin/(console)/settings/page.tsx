@@ -1,9 +1,12 @@
+import type { Metadata } from "next";
 import {
   BankInstructionsForm,
   MaturityEmailContactsForm,
 } from "@/components/forms";
 import { requireAdmin } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
+export const metadata: Metadata = { title: "Settings" };
+
 export default async function SettingsPage() {
   await requireAdmin();
   const admin = createAdminClient();

@@ -1,6 +1,9 @@
+import type { Metadata } from "next";
 import { requireAdmin } from "@/lib/auth";
 import { dateTime } from "@/lib/format";
 import { createAdminClient } from "@/lib/supabase/admin";
+export const metadata: Metadata = { title: "Audit events" };
+
 export default async function AuditPage() {
   await requireAdmin();
   const admin = createAdminClient();

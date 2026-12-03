@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 
 import { ConfirmPrimaryEmailForm } from "@/components/forms";
@@ -37,6 +38,8 @@ async function loadConfirmation(
     return { kind: "expired", expiresAt: request.expires_at };
   return { kind: "ready", token, newEmail: request.new_email, currentEmail: profileEmail };
 }
+
+export const metadata: Metadata = { title: "Primary email change" };
 
 // Deliberate-confirmation page for primary-email changes.
 export default async function ConfirmPrimaryEmailPage({

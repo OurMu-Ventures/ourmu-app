@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { accountHref, resolveInvestmentAccount } from "@/lib/investment-accounts";
 import Link from "next/link";
 import { cancelInvestment } from "@/actions/investments";
@@ -15,6 +16,8 @@ import {
   pendingReinvestmentCycle,
 } from "@/lib/investments";
 import { createClient } from "@/lib/supabase/server";
+
+export const metadata: Metadata = { title: "Investments" };
 
 export default async function InvestmentsPage({ searchParams = Promise.resolve({}) }: { searchParams?: Promise<{ account?: string }> } = {}) {
   const profile = await requireInvestor();
@@ -38,7 +41,7 @@ export default async function InvestmentsPage({ searchParams = Promise.resolve({
         </div>
         <Button asChild>
           <Link href={accountHref("/investments/new", selected?.id ?? null)}>
-            Make an Investment <LinkStatus label="Opening investment form" />
+            Make an investment <LinkStatus label="Opening investment form" />
           </Link>
         </Button>
       </div>

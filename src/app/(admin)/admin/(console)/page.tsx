@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { resolveClosure } from "@/actions/admin";
 import { NewsletterReadingAnalytics } from "@/components/NewsletterReadingAnalytics";
@@ -6,6 +7,8 @@ import { kampalaDate } from "@/lib/actual-returns";
 import { requireAdmin } from "@/lib/auth";
 import { ugx, units } from "@/lib/format";
 import { createAdminClient } from "@/lib/supabase/admin";
+
+export const metadata: Metadata = { title: "Admin overview" };
 
 export default async function AdminPage() {
   const profile = await requireAdmin();

@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import {
   InvestmentAccountSwitcher,
   MoveInvestmentForm,
@@ -34,6 +35,8 @@ import {
   pendingReinvestmentCycle,
 } from "@/lib/investments";
 import { createClient } from "@/lib/supabase/server";
+
+export const metadata: Metadata = { title: "Investment" };
 
 export default async function InvestmentPage({
   params,
@@ -175,6 +178,18 @@ export default async function InvestmentPage({
   return (
     <>
       <InvestmentAccountSwitcher accounts={accounts} accountId={data.account_id ?? undefined} />
+      <p className="eyebrow">Investment record</p>
+      <h1 style={{ fontSize: "clamp(2.2rem,5vw,4rem)" }}>
+        {data.alias || cycleTitle}
+      </h1>
+      {data.alias && <p>{cycleTitle}</p>}
+      <p>
+        <span className="badge">
+          {data.payout_basis === "reported_paid"
+            ? "Reported paid"
+            : data.status}
+        </span>
+      </p>
       <p className="notice">Investment account: <strong>{account?.name ?? "Main Account"}</strong>. Maturity payouts and reinvestment are recorded against this account.</p>
       {moved === "1" && account && (
         <p className="success" role="status">
@@ -188,18 +203,6 @@ export default async function InvestmentPage({
           uploadsEnabled={process.env.DEPOSIT_SLIPS_ENABLED === "true"}
         />
       )}
-      <p className="eyebrow">Investment record</p>
-      <h1 style={{ fontSize: "clamp(2.2rem,5vw,4rem)" }}>
-        {data.alias || cycleTitle}
-      </h1>
-      {data.alias && <p>{cycleTitle}</p>}
-      <p>
-        <span className="badge">
-          {data.payout_basis === "reported_paid"
-            ? "Reported paid"
-            : data.status}
-        </span>
-      </p>
       <div className="grid">
         <article className="card">
           <p className="muted">Principal</p>

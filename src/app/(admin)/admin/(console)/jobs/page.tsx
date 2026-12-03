@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { reconcileJobDelivery, retryJob } from "@/actions/admin";
 import { ResolveMaturityCcReviewForm } from "@/components/ResolveMaturityCcReviewForm";
 import { SubmitButton } from "@/components/SubmitButton";
@@ -206,6 +207,8 @@ function WorkerRuns({ runs }: { runs: WorkerRun[] }) {
     </div>
   );
 }
+
+export const metadata: Metadata = { title: "Jobs" };
 
 export default async function JobsPage() {
   await requireAdmin();

@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { setCycleStatus } from "@/actions/admin";
 import { CycleActualReturnForm } from "@/components/cycle-actual-return-form";
 import {
@@ -45,6 +46,8 @@ function recordingStatus(
     return lateEntry ? "Locked — entered after maturity" : "Locked at maturity";
   return "Published — revisable until maturity";
 }
+
+export const metadata: Metadata = { title: "Investment cycles" };
 
 export default async function CyclesPage() {
   const profile = await requireAdmin();

@@ -1,5 +1,8 @@
+import type { Metadata } from "next";
 import { getReceiptDownloadUrl } from "@/actions/receipts";
 import { requireInvestor } from "@/lib/auth";
+
+export const metadata: Metadata = { title: "Receipt" };
 
 export default async function ReceiptPage({
   params,

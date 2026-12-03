@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 
 import { PartnerPortalCampaignControls } from "@/components/PartnerPortalCampaignControls";
@@ -7,6 +8,8 @@ import { dateTime } from "@/lib/format";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = { title: "Announcements" };
 
 export default async function AnnouncementsPage() {
   await requireAdmin();

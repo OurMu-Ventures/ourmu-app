@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { randomUUID } from "node:crypto";
 import Link from "next/link";
 import { z } from "zod";
@@ -11,6 +12,8 @@ import { createAdminClient } from "@/lib/supabase/admin";
 
 const one = <T,>(value: T | T[] | null | undefined) =>
   (Array.isArray(value) ? value[0] : value) ?? null;
+
+export const metadata: Metadata = { title: "Allocate bank deposit" };
 
 export default async function AdminDepositsPage({
   searchParams,

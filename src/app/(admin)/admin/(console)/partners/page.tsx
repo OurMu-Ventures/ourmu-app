@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 
 import { LegacyClaimForm } from "@/components/forms";
@@ -98,6 +99,8 @@ function PartnerRow({
     </tr>
   );
 }
+
+export const metadata: Metadata = { title: "Partners" };
 
 export default async function PartnersPage({
   searchParams,

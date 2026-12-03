@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { loadReportData } from "@/lib/admin-report";
@@ -6,6 +7,8 @@ import { date, percent, ugx } from "@/lib/format";
 import { isReportView, REPORT_VIEWS, reportTable } from "@/lib/report-metrics";
 import { reportPeriod, reportSince } from "@/lib/report-period";
 import { createAdminClient } from "@/lib/supabase/admin";
+
+export const metadata: Metadata = { title: "Report details" };
 
 // The records behind one report figure.
 export default async function ReportDetailsPage({
@@ -29,7 +32,7 @@ export default async function ReportDetailsPage({
   return (
     <>
       <p className="eyebrow">Reporting</p>
-      <h1>{REPORT_VIEWS[view]}</h1>
+      <h1 style={{ fontSize: "clamp(2.2rem,5vw,4rem)" }}>{REPORT_VIEWS[view]}</h1>
       <p className="muted">
         {view === "trend"
           ? "The last 12 months"

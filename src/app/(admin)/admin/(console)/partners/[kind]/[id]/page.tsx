@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Form from "next/form";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
@@ -92,6 +93,8 @@ function PartnerIdentity({ partner }: { partner: PortfolioPartner }) {
     </div>
   );
 }
+
+export const metadata: Metadata = { title: "Partner" };
 
 export default async function PartnerPortfolioPage({
   params,

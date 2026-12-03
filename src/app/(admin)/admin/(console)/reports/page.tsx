@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { loadReportData } from "@/lib/admin-report";
 import { requireAdmin } from "@/lib/auth";
@@ -43,6 +44,8 @@ function Metric({
     </div>
   );
 }
+
+export const metadata: Metadata = { title: "Investment activity report" };
 
 export default async function ReportsPage({
   searchParams,

@@ -1,5 +1,8 @@
+import type { Metadata } from "next";
 import { NewsletterIssue } from "@/components/newsletter/NewsletterIssue";
 import { requireAdmin } from "@/lib/auth";
+
+export const metadata: Metadata = { title: "Newsletter" };
 
 export default async function NewsletterDetailPage({
   params,

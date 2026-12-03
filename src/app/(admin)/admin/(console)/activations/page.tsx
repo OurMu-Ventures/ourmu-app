@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { slipClient, type DepositSlip } from "@/lib/deposit-slips";
 import { DepositSlips } from "@/components/DepositSlips";
 import Link from "next/link";
@@ -9,6 +10,8 @@ import { date, dateTime, ugx } from "@/lib/format";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 const PAGE_SIZE = 25;
+
+export const metadata: Metadata = { title: "Activations" };
 
 export default async function AdminActivationsPage({
   searchParams,

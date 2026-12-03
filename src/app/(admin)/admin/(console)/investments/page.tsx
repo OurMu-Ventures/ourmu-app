@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Form from "next/form";
 import Link from "next/link";
 
@@ -48,6 +49,8 @@ function investmentsHref(filters: {
 function single<T>(value: T | T[] | null) {
   return Array.isArray(value) ? value[0] : value;
 }
+
+export const metadata: Metadata = { title: "Investments" };
 
 export default async function AdminInvestmentsPage({
   searchParams,
@@ -125,7 +128,7 @@ export default async function AdminInvestmentsPage({
       </p>
 
       <section className="card" aria-labelledby="find-portfolio">
-        <h2 id="find-portfolio" style={{ fontSize: "1.4rem" }}>
+        <h2 id="find-portfolio">
           Find a partner&rsquo;s portfolio
         </h2>
         <PartnerSearchForm

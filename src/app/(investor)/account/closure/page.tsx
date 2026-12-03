@@ -1,4 +1,7 @@
+import type { Metadata } from "next";
 import { ClosureForm } from "@/components/forms";
+export const metadata: Metadata = { title: "Close portal account" };
+
 export default function ClosurePage() {
   return (
     <>

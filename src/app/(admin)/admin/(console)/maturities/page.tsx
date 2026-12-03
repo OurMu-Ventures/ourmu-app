@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { AdminPayoutDestinationForm } from "@/components/admin-payout-destination-form";
 import { beginMaturityProcessing } from "@/actions/maturity";
@@ -75,6 +76,8 @@ async function revealDestination(
     reference,
   };
 }
+
+export const metadata: Metadata = { title: "Maturity instructions" };
 
 export default async function AdminMaturitiesPage({
   searchParams,

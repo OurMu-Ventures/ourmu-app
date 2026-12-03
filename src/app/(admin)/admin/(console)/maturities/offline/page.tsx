@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { requireAdmin } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -8,6 +9,8 @@ import {
   OfflineCompletionForm,
   OfflineRevocationForm,
 } from "@/components/offline-reinvestment-forms";
+
+export const metadata: Metadata = { title: "Offline reinvestment authorizations" };
 
 export default async function OfflineReinvestmentsPage({
   searchParams,
@@ -78,7 +81,7 @@ export default async function OfflineReinvestmentsPage({
   return (
     <>
       <p className="eyebrow">Maturity review</p>
-      <h1>Offline reinvestment authorizations</h1>
+      <h1 style={{ fontSize: "clamp(2.2rem,5vw,4rem)" }}>Offline reinvestment authorizations</h1>
       <p>
         Record retained offline evidence for an unclaimed imported partner, then
         review completion. The investment stays with the legacy partner

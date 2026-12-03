@@ -1,7 +1,10 @@
+import type { Metadata } from "next";
 import { ImportAcceptanceForm } from "@/components/forms";
 import { requireAdmin } from "@/lib/auth";
 import { dateTime, ugx } from "@/lib/format";
 import { createAdminClient } from "@/lib/supabase/admin";
+
+export const metadata: Metadata = { title: "Data imports" };
 
 export default async function ImportsPage() {
   await requireAdmin();

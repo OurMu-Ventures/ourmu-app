@@ -1,8 +1,11 @@
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
 import { AgreementDocument } from "@/components/AgreementDocument";
 import { requireInvestor } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
+
+export const metadata: Metadata = { title: "Participation agreement" };
 
 export default async function ParticipationAgreementPage({
   params,

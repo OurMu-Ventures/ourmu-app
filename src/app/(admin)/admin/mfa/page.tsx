@@ -1,5 +1,8 @@
+import type { Metadata } from "next";
 import { MfaPanel } from "@/components/MfaPanel";
 import { resolveNextPath } from "@/lib/redirect";
+
+export const metadata: Metadata = { title: "Verify MFA" };
 
 // Rendered under the minimal admin outer layout (role gate only), outside
 // the navigation shell, so AAL1 rendering issues no admin prefetches.

@@ -1,5 +1,8 @@
+import type { Metadata } from "next";
 import { getAgreementDownloadUrl } from "@/actions/investments";
 import { requireInvestor } from "@/lib/auth";
+
+export const metadata: Metadata = { title: "Investment agreement" };
 
 export default async function AgreementPage({
   params,
