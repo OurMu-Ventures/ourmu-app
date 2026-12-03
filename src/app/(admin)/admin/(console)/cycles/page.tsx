@@ -10,7 +10,7 @@ import {
 import { PendingButton } from "@/components/ui/pending-button";
 import { formatBpsPercent } from "@/lib/actual-returns";
 import { requireAdmin } from "@/lib/auth";
-import { date, dateTime, ugx, units } from "@/lib/format";
+import { date, dateTime, enumLabel, ugx, units } from "@/lib/format";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 type ActualReturnState = {
@@ -49,7 +49,7 @@ export const metadata: Metadata = { title: "Investment cycles" };
 export default async function CyclesPage() {
   const profile = await requireAdmin();
   const admin = createAdminClient();
-  const { data: cycles } = await admin
+  const { data: cycles, error: cyclesError } = await admin
     .from("investment_cycles")
     .select("*")
     .order("opens_at", { ascending: false })
@@ -100,7 +100,13 @@ export default async function CyclesPage() {
         <CycleForm />
         <AgreementVersionForm />
       </Tabs>
-      {!cycles?.length && <p className="muted">No investment cycles yet.</p>}
+      {cyclesError ? (
+        <p className="notice" role="alert">
+          Investment cycles are unavailable.
+        </p>
+      ) : (
+        !cycles?.length && <p className="muted">No investment cycles yet.</p>
+      )}
       {(cycles ?? []).map((item) => {
         const next = nextStatus[item.status as keyof typeof nextStatus];
         const state = states.get(item.id);
@@ -114,7 +120,7 @@ export default async function CyclesPage() {
                   {item.capacity_ugx === null
                     ? "Historical capacity not recorded"
                     : `${ugx(item.capacity_ugx)} · ${units(item.capacity_units ?? 0)} units`}{" "}
-                  · {item.status}
+                  · {enumLabel(item.status)}
                 </p>
               </div>
               {next && (

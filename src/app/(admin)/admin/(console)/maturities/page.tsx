@@ -6,7 +6,7 @@ import {
   MaturityFulfillmentForm,
   MaturityReopenForm,
 } from "@/components/maturity-forms";
-import { SubmitButton } from "@/components/SubmitButton";
+import { PendingButton } from "@/components/ui/pending-button";
 import { requireAdmin } from "@/lib/auth";
 import {
   cycleActualReturnUgx,
@@ -342,9 +342,9 @@ export default async function AdminMaturitiesPage({
                 !item.needs_resolution && (
                   <form action={beginMaturityProcessing}>
                     <input type="hidden" name="instructionId" value={item.id} />
-                    <SubmitButton pendingLabel="Working…">
+                    <PendingButton variant="secondary" pendingLabel="Working…">
                       Begin processing (locks revisions)
-                    </SubmitButton>
+                    </PendingButton>
                   </form>
                 )}
               {!alreadyPaid &&
@@ -425,11 +425,7 @@ export default async function AdminMaturitiesPage({
           );
         }),
       )}
-      {!items.length && (
-        <article className="card">
-          <p className="muted">No instructions in this view.</p>
-        </article>
-      )}
+      {!items.length && <p className="muted">No instructions in this view.</p>}
       <nav aria-label="Maturity pagination" className="admin-investment-pagination">
         {page > 1 && <Link className="button-secondary" href={`/admin/maturities?tab=${tab}&page=${page - 1}`}>Previous</Link>}
         <span>Page {page} · {count ?? 0} instructions</span>

@@ -1,14 +1,14 @@
 import type { Metadata } from "next";
 import { reconcileJobDelivery, retryJob } from "@/actions/admin";
 import { ResolveMaturityCcReviewForm } from "@/components/ResolveMaturityCcReviewForm";
-import { SubmitButton } from "@/components/SubmitButton";
+import { PendingButton } from "@/components/ui/pending-button";
 import { requireAdmin } from "@/lib/auth";
 import {
   isEmailDeferralCode,
   QUEUED_EMAIL_DAILY_BUDGET,
   QUEUED_EMAIL_MONTHLY_BUDGET,
 } from "@/lib/email/quota";
-import { dateTime } from "@/lib/format";
+import { count, dateTime, enumLabel } from "@/lib/format";
 import {
   parseJobDispatchHealth,
   type JobDispatchHealth,
@@ -47,7 +47,7 @@ function holdNotice(code: string, until: string) {
     case "EMAIL_RATE_LIMITED":
       return `Email sending is paused by Resend's rate limit until ${until}.`;
     case "EMAIL_BUDGET_DEFERRED":
-      return `Email sending is paused by the portal's own budget (${QUEUED_EMAIL_DAILY_BUDGET} a day and ${QUEUED_EMAIL_MONTHLY_BUDGET.toLocaleString("en-UG")} per 31 days, which keeps room for sign-in links) until ${until}.`;
+      return `Email sending is paused by the portal's own budget (${QUEUED_EMAIL_DAILY_BUDGET} a day and ${count(QUEUED_EMAIL_MONTHLY_BUDGET)} per 31 days, which keeps room for sign-in links) until ${until}.`;
     default:
       return `Email sending is paused (${code}) until ${until}.`;
   }
@@ -77,7 +77,10 @@ function WorkerTrigger({ health }: { health: JobDispatchHealth }) {
   return (
     <>
       <p>
-        Status: <strong>{health.status}</strong>
+        Status:{" "}
+        <strong>
+          {health.status === "ok" ? "OK" : enumLabel(health.status)}
+        </strong>
       </p>
       {health.problems.length + health.warnings.length > 0 && (
         <ul>
@@ -340,7 +343,7 @@ export default async function JobsPage() {
                     <td>
                       {item.entity_type} · {item.entity_id}
                     </td>
-                    <td>{item.status}</td>
+                    <td>{enumLabel(item.status)}</td>
                     <td>
                       {item.attempts}/{item.max_attempts}
                     </td>
@@ -377,9 +380,9 @@ export default async function JobsPage() {
                               name="outcome"
                               value="confirmed_delivered"
                             />
-                            <SubmitButton pendingLabel="Confirming…">
+                            <PendingButton variant="secondary" pendingLabel="Confirming…">
                               Confirm delivered
-                            </SubmitButton>
+                            </PendingButton>
                           </form>
                           <form action={reconcileJobDelivery}>
                             <input type="hidden" name="jobId" value={item.id} />
@@ -388,9 +391,9 @@ export default async function JobsPage() {
                               name="outcome"
                               value="authorize_resend"
                             />
-                            <SubmitButton pendingLabel="Authorizing…">
+                            <PendingButton variant="secondary" pendingLabel="Authorizing…">
                               Authorize resend
-                            </SubmitButton>
+                            </PendingButton>
                           </form>
                         </>
                       ) : (
@@ -399,9 +402,9 @@ export default async function JobsPage() {
                             isEmailDeferralCode(item.last_error_code))) && (
                           <form action={retryJob}>
                             <input type="hidden" name="jobId" value={item.id} />
-                            <SubmitButton pendingLabel="Retrying…">
+                            <PendingButton variant="secondary" pendingLabel="Retrying…">
                               Retry
-                            </SubmitButton>
+                            </PendingButton>
                           </form>
                         )
                       )}

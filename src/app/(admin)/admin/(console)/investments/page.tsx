@@ -4,8 +4,9 @@ import Link from "next/link";
 
 import { getReceiptDownloadUrl } from "@/actions/receipts";
 import { PartnerSearchForm } from "@/components/PartnerSearchForm";
+import { Button } from "@/components/ui/button";
 import { requireAdmin } from "@/lib/auth";
-import { date, dateTime, ugx, units } from "@/lib/format";
+import { date, dateTime, enumLabel, ugx, units } from "@/lib/format";
 import {
   filterPartners,
   investmentStatusLabel,
@@ -381,19 +382,21 @@ async function ReceiptAdminLine({
   if (receipt.pdf_status !== "ready") {
     return (
       <p className="muted">
-        Receipt {receipt.receipt_number}: {receipt.pdf_status}
+        Receipt {receipt.receipt_number}: {enumLabel(receipt.pdf_status)}
       </p>
     );
   }
   const url = await getReceiptDownloadUrl(receipt.id);
   if (!url) {
-    return <p className="muted">Receipt {receipt.receipt_number}: ready</p>;
+    return <p className="muted">Receipt {receipt.receipt_number}: Ready</p>;
   }
   return (
     <p>
-      <a className="button" href={url} rel="noreferrer">
-        Download receipt {receipt.receipt_number}
-      </a>
+      <Button asChild>
+        <a href={url} rel="noreferrer">
+          Download receipt {receipt.receipt_number}
+        </a>
+      </Button>
     </p>
   );
 }

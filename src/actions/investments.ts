@@ -20,6 +20,7 @@ import { createClient } from "@/lib/supabase/server";
 import {
   activationSchema,
   investmentRequestSchemaForLimit,
+  MIN_INVESTMENT_UGX,
   type ActionState,
 } from "@/lib/validation";
 
@@ -104,7 +105,7 @@ export async function requestInvestment(
   if (!parsed.success)
     return {
       ok: false,
-      message: `Enter a whole-shilling amount from UGX 125,000 to ${ugx(limitUgx)} and accept the current agreement.`,
+      message: `Enter a whole-shilling amount from ${ugx(MIN_INVESTMENT_UGX)} to ${ugx(limitUgx)} and accept the current agreement.`,
     };
   const requestHeaders = await headers();
   const ip = requestHeaders.get("x-forwarded-for")?.split(",")[0] ?? "unknown";

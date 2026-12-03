@@ -3,12 +3,20 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { loadReportData } from "@/lib/admin-report";
 import { requireAdmin } from "@/lib/auth";
-import { date, percent, ugx } from "@/lib/format";
+import { count, date, percent, ugx } from "@/lib/format";
 import { isReportView, REPORT_VIEWS, reportTable } from "@/lib/report-metrics";
 import { reportPeriod, reportSince } from "@/lib/report-period";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-export const metadata: Metadata = { title: "Report details" };
+export async function generateMetadata({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}): Promise<Metadata> {
+  const { view } = await searchParams;
+  // A fixed report label only; never record data in the tab title.
+  return { title: isReportView(view) ? REPORT_VIEWS[view] : "Report details" };
+}
 
 // The records behind one report figure.
 export default async function ReportDetailsPage({
@@ -42,7 +50,7 @@ export default async function ReportDetailsPage({
         {view === "trend"
           ? "The last 12 months"
           : `${date(period.from)} – ${date(period.to)}`}{" "}
-        · Kampala time · {table.rows.length.toLocaleString("en-UG")}{" "}
+        · Kampala time · {count(table.rows.length)}{" "}
         {table.rows.length === 1 ? "record" : "records"}
       </p>
       <p className="report-presets">
@@ -80,7 +88,7 @@ export default async function ReportDetailsPage({
                             ? ugx(value)
                             : kind === "percent"
                               ? percent(value)
-                              : value.toLocaleString("en-UG");
+                              : count(value);
                     return (
                       <td
                         key={i}

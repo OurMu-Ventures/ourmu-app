@@ -8,6 +8,7 @@ import { requireAdmin } from "@/lib/auth";
 import { cycleDayBounds } from "@/lib/cycle-dates";
 import { audit, requestId } from "@/lib/db";
 import { isMonthEndMaturity } from "@/lib/maturity";
+import { ugx } from "@/lib/format";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { EMAIL_DEFERRAL_CODES } from "@/lib/email/quota";
@@ -73,7 +74,7 @@ function cycleValidationMessage(error: z.ZodError) {
   if (field === "closesAt") return "Select a valid closing date.";
   if (field === "maturityDate") return "Select a valid maturity date.";
   if (field === "capacityUgx")
-    return "Enter a capacity of at least UGX 125,000 with at most two decimal places.";
+    return `Enter a capacity of at least ${ugx(125_000)} with at most two decimal places.`;
   return "Check the cycle details and try again.";
 }
 

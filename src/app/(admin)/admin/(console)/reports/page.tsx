@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { loadReportData } from "@/lib/admin-report";
 import { requireAdmin } from "@/lib/auth";
-import { date, monthYear, percent, ugx } from "@/lib/format";
+import { count, date, monthYear, percent, ugx } from "@/lib/format";
 import {
   change,
   monthlyTrend,
@@ -12,8 +12,6 @@ import {
 } from "@/lib/report-metrics";
 import { reportPeriod, reportSince } from "@/lib/report-period";
 import { createAdminClient } from "@/lib/supabase/admin";
-
-const count = (value: number) => value.toLocaleString("en-UG");
 
 // One headline figure, linked to the records behind it, with the comparison
 // period's figure and the change between the two.

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { resolveClosure } from "@/actions/admin";
 import { NewsletterReadingAnalytics } from "@/components/NewsletterReadingAnalytics";
-import { SubmitButton } from "@/components/SubmitButton";
+import { PendingButton } from "@/components/ui/pending-button";
 import { kampalaDate } from "@/lib/actual-returns";
 import { requireAdmin } from "@/lib/auth";
 import { ugx, unitsSummary } from "@/lib/format";
@@ -222,9 +222,9 @@ export default async function AdminPage() {
                     <option value="declined">Decline and restore access</option>
                   </select>
                 </label>
-                <SubmitButton className="button" pendingLabel="Recording…">
+                <PendingButton pendingLabel="Recording…">
                   Record outcome
-                </SubmitButton>
+                </PendingButton>
               </form>
             </div>
           );

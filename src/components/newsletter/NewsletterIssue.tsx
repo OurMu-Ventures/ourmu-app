@@ -17,8 +17,8 @@ export function NewsletterIssue({ slug, basePath, trackReading }: {
 
   return (
     <>
-      <p style={{ marginBottom: "1.25rem" }}>
-        <Link href={basePath}>
+      <p>
+        <Link className="text-link" href={basePath}>
           ← Back to newsletters{" "}
           <LinkStatus label="Back to newsletters" />
         </Link>

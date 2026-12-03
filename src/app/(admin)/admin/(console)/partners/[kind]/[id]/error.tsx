@@ -14,9 +14,9 @@ export default function PartnerPortfolioError({
         <Button type="button" onClick={() => retry()}>
           Try again
         </Button>
-        <Link className="text-link" href="/admin/partners">
-          Find a partner
-        </Link>
+        <Button asChild variant="secondary">
+          <Link href="/admin/partners">Find a partner</Link>
+        </Button>
       </p>
     </div>
   );

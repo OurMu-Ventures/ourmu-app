@@ -1,3 +1,6 @@
+import { ugx } from "@/lib/format";
+import { MIN_INVESTMENT_UGX } from "@/lib/validation";
+
 // Only exact, recognized database rules become public text.
 const rules: Record<string, string> = {
   "investment account unavailable": "This investment account is unavailable. Choose an active account and try again.",
@@ -7,7 +10,7 @@ const rules: Record<string, string> = {
   "investor is not eligible":
     "Your account must be active and KYC verified before you can reserve an investment. Check your Profile or contact support.",
   "amount must be at least UGX 125,000 and within your partner limit with at most two decimals":
-    "Enter at least UGX 125,000, within the partner limit shown above, with at most two decimal places.",
+    `Enter at least ${ugx(MIN_INVESTMENT_UGX)}, within the partner limit shown above, with at most two decimal places.`,
   "cycle capacity exceeded":
     "This cycle has insufficient remaining capacity for your amount. Try a smaller amount or contact support.",
   "investor cycle limit exceeded":

@@ -9,7 +9,7 @@ export const metadata: Metadata = { title: "Data imports" };
 export default async function ImportsPage() {
   await requireAdmin();
   const admin = createAdminClient();
-  const [{ data: batches }, { data: summaries }] = await Promise.all([
+  const [{ data: batches, error: batchesError }, { data: summaries }] = await Promise.all([
     admin
       .from("import_batches")
       .select("*")
@@ -55,8 +55,14 @@ export default async function ImportsPage() {
           )}
         </article>
       ))}
-      {!batches?.length && (
-        <p className="muted">No production import has been staged.</p>
+      {batchesError ? (
+        <p className="notice" role="alert">
+          Data imports are unavailable.
+        </p>
+      ) : (
+        !batches?.length && (
+          <p className="muted">No production import has been staged.</p>
+        )
       )}
       {Boolean(summaries?.length) && (
         <section className="table-wrap">

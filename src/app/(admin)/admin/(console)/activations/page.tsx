@@ -7,6 +7,7 @@ import { z } from "zod";
 import { ActivationForm, ExpireReservationForm } from "@/components/forms";
 import { requireAdmin } from "@/lib/auth";
 import { date, dateTime, ugx } from "@/lib/format";
+import { investmentStatusLabel } from "@/lib/partner-portfolio";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 const PAGE_SIZE = 25;
@@ -161,7 +162,7 @@ export default async function AdminActivationsPage({
                 Requested {dateTime(item.requested_at)} · Matures{" "}
                 {date(item.maturity_date)}
               </p>
-              <p>No automatic expiry · {item.status}</p>
+              <p>No automatic expiry · {investmentStatusLabel(item.status)}</p>
               <DepositSlips
                 investmentId={item.id}
                 admin

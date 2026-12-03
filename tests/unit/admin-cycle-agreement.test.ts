@@ -107,7 +107,7 @@ describe("admin cycle agreement selection", () => {
     form.set("capacityUgx", "100000");
     expect(await createCycle({ ok: false, message: "" }, form)).toMatchObject({
       ok: false,
-      message: "Enter a capacity of at least UGX 125,000 with at most two decimal places.",
+      message: "Enter a capacity of at least UGX 125,000.00 with at most two decimal places.",
     });
   });
 });

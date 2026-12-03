@@ -725,7 +725,7 @@ const capacityError = (capacity: string) =>
   amountRuleError(
     amountValue(capacity),
     { decimals: 2, min: 125_000 },
-    "Enter a capacity of at least UGX 125,000 with at most two decimal places.",
+    `Enter a capacity of at least ${ugx(125_000)} with at most two decimal places.`,
   );
 
 export function CycleForm() {

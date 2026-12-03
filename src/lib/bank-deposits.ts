@@ -1,6 +1,8 @@
 import { z } from "zod";
 
 import { kampalaLocalToIso } from "@/lib/cycle-assignment";
+import { ugx } from "@/lib/format";
+import { MIN_INVESTMENT_UGX } from "@/lib/validation";
 
 export const MAX_DEPOSIT_LINES = 20;
 export const PLACEMENT_ROWS = 6;
@@ -235,7 +237,7 @@ const rules: Record<string, string> = {
   "investment account unavailable":
     "A chosen account is archived or belongs to someone else. Refresh the page.",
   "placement amount must be at least UGX 125,000":
-    "Each placement must be at least UGX 125,000.",
+    `Each placement must be at least ${ugx(MIN_INVESTMENT_UGX)}.`,
   "allocations must add up exactly to the received amount":
     "The allocations must add up exactly to the amount received.",
   "cycle capacity exceeded; held for staff resolution":

@@ -114,11 +114,7 @@ export default async function InvestmentsPage({ searchParams = Promise.resolve({
             />
           );
         })}
-        {!data?.length && (
-          <article className="card">
-            <p className="muted">No investment records yet.</p>
-          </article>
-        )}
+        {!data?.length && <p className="muted">No investment records yet.</p>}
       </div>
       <p className="notice" style={{ marginTop: "1rem" }}>
         Missing an investment or spotted an incorrect record? Email{" "}

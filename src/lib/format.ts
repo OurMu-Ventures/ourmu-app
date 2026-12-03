@@ -10,6 +10,10 @@ export function units(value: number | string) {
     maximumFractionDigits: 6,
   });
 }
+// A whole-number count with thousands grouping, e.g. 12500 → "12,500".
+export function count(value: number) {
+  return value.toLocaleString("en-UG", { maximumFractionDigits: 0 });
+}
 // Summary tiles: unit counts rounded to at most two decimals. Ledgers keep
 // the exact six-decimal units() above.
 export function unitsSummary(value: number | string) {

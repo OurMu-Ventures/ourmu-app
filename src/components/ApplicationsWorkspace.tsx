@@ -15,14 +15,13 @@ import { PendingButton } from "@/components/ui/pending-button";
 import { LinkStatus } from "@/components/ui/link-status";
 import {
   APPLICATION_PAGE_SIZE,
-  applicationDate as date,
-  applicationDateTime as dateTime,
   applicationsUrl,
   invitationStatus,
   type ApplicationCard,
   type ApplicationView,
   type InvitationCard,
 } from "@/lib/application-views";
+import { date, dateTime, enumLabel } from "@/lib/format";
 import { initialActionState, type ActionState } from "@/lib/validation";
 
 function InviteApplicant({ open }: { open: boolean }) {
@@ -231,7 +230,7 @@ export function ApplicationsWorkspace({
         ))}
       </nav>
       {pendingCount === null && (
-        <p role="alert" className="error">
+        <p className="notice" role="alert">
           The pending application count is unavailable.
         </p>
       )}
@@ -276,7 +275,7 @@ export function ApplicationsWorkspace({
                       <h2>{item.legal_name}</h2>
                       <p>{item.email}</p>
                     </div>
-                    <span className="badge">{item.status}</span>
+                    <span className="badge">{enumLabel(item.status)}</span>
                   </div>
                   <p className="muted">
                     Submitted {dateTime(item.created_at)}

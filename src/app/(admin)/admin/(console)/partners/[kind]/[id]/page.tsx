@@ -9,6 +9,7 @@ import {
 } from "@/components/PartnerPortfolio";
 import { PartnerSearchForm } from "@/components/PartnerSearchForm";
 import { requireAdmin } from "@/lib/auth";
+import { enumLabel } from "@/lib/format";
 import {
   describeInvestment,
   newestFirst,
@@ -75,8 +76,8 @@ function PartnerIdentity({ partner }: { partner: PortfolioPartner }) {
       )}
       <p>
         <span className="badge">Portal account</span>{" "}
-        <span className="badge">Access {partner.accessStatus}</span>{" "}
-        <span className="badge">KYC {partner.kycStatus}</span>
+        <span className="badge">Access {enumLabel(partner.accessStatus)}</span>{" "}
+        <span className="badge">KYC {enumLabel(partner.kycStatus)}</span>
         {partner.isTest && (
           <>
             {" "}

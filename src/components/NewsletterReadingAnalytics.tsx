@@ -19,7 +19,7 @@ export async function NewsletterReadingAnalytics() {
         after at least 30 seconds with the page visible. It is a reading signal, not proof of reading.
       </p>
       {issues === null ? (
-        <p role="status" className="notice">Reading analytics are temporarily unavailable.</p>
+        <p className="notice" role="alert">Reading analytics are temporarily unavailable.</p>
       ) : issues.length === 0 ? (
         <p className="muted">No published newsletters yet.</p>
       ) : (

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { requireAdmin } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { date, ugx } from "@/lib/format";
+import { date, enumLabel, ugx } from "@/lib/format";
 import { cycleActualReturnUgx } from "@/lib/actual-returns";
 import {
   OfflineAuthorizationForm,
@@ -82,6 +82,11 @@ export default async function OfflineReinvestmentsPage({
     now < Date.parse(cycle.closes_at);
   return (
     <>
+      <p>
+        <Link className="text-link" href="/admin/maturities?tab=reinvestments">
+          ← Back to reinvestments
+        </Link>
+      </p>
       <p className="eyebrow">Maturity review</p>
       <h1 className="page-title">
         Offline reinvestment authorizations
@@ -90,11 +95,6 @@ export default async function OfflineReinvestmentsPage({
         Record retained offline evidence for an unclaimed imported partner, then
         review completion. The investment stays with the legacy partner
         identity. A login and email are not required.
-      </p>
-      <p>
-        <Link className="text-link" href="/admin/maturities?tab=reinvestments">
-          ← Back to reinvestments
-        </Link>
       </p>
       <section className="card" style={{ marginTop: "1rem" }}>
         <h2>Record an authorization</h2>
@@ -181,7 +181,7 @@ export default async function OfflineReinvestmentsPage({
             {ugx(item.amount_ugx)}
           </h3>
           <p>
-            {item.status} · destination {item.investment_cycles?.name} ·
+            {enumLabel(item.status)} · destination {item.investment_cycles?.name} ·
             agreement {item.agreement_versions?.version}
           </p>
           <p>
@@ -210,13 +210,11 @@ export default async function OfflineReinvestmentsPage({
         </article>
       ))}
       {!records?.length && (
-        <article className="card">
-          <p className="muted">
-            {page > 1
-              ? "No authorizations on this page."
-              : "No offline authorizations recorded yet."}
-          </p>
-        </article>
+        <p className="muted">
+          {page > 1
+            ? "No authorizations on this page."
+            : "No offline authorizations recorded yet."}
+        </p>
       )}
       {(page > 1 || records?.length === 25) && (
         <nav
