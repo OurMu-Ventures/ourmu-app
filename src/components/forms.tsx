@@ -35,7 +35,7 @@ import { AmountInput } from "@/components/AmountInput";
 import { StateMessage } from "@/components/StateMessage";
 import { Button } from "@/components/ui/button";
 import { DEFAULT_INVESTMENT_LIMIT_UGX } from "@/lib/investment-limits";
-import { dateTime, ugx } from "@/lib/format";
+import { dateTime, ugx, ugxWhole } from "@/lib/format";
 import {
   AGREEMENT_TEMPLATE,
   AGREEMENT_TITLE,
@@ -268,7 +268,7 @@ export function AccountEmailsPanel({
   return (
     <div>
       <div className="table-wrap">
-        <table>
+        <table className="nowrap-table">
           <thead>
             <tr>
               <th>Email</th>
@@ -439,7 +439,7 @@ export function InvestmentRequestForm({
     : !INVESTMENT_AMOUNT_PATTERN.test(principal)
       ? "Enter a whole number of shillings."
       : Number(principal) < MIN_INVESTMENT_UGX || Number(principal) > limitUgx
-        ? `Enter an amount between ${ugx(MIN_INVESTMENT_UGX)} and ${ugx(limitUgx)}.`
+        ? `Enter an amount between ${ugxWhole(MIN_INVESTMENT_UGX)} and ${ugxWhole(limitUgx)}.`
         : "";
   const showAmountError = amountTouched && Boolean(amountError);
   const agreementAcceptance = useRef<HTMLInputElement>(null);
@@ -475,7 +475,7 @@ export function InvestmentRequestForm({
           </small>
         )}
         <small id={amountHintId} className="muted">
-          Minimum {ugx(MIN_INVESTMENT_UGX)}; maximum {ugx(limitUgx)} per cycle. Fractional
+          Minimum {ugxWhole(MIN_INVESTMENT_UGX)}; maximum {ugxWhole(limitUgx)} per cycle. Fractional
           units are calculated automatically.
         </small>
       </label>

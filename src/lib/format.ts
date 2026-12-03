@@ -14,12 +14,17 @@ export function units(value: number | string) {
 export function count(value: number) {
   return value.toLocaleString("en-UG", { maximumFractionDigits: 0 });
 }
-// Summary tiles: unit counts rounded to at most two decimals. Ledgers keep
-// the exact six-decimal units() above.
+// Summary tiles: unit counts cut to at most two decimals. They round down,
+// so a nearly full cycle never reads as full. Ledgers keep the exact
+// six-decimal units() above.
 export function unitsSummary(value: number | string) {
-  return Number(value).toLocaleString("en-UG", {
+  return (Math.floor(Number(value) * 100) / 100).toLocaleString("en-UG", {
     maximumFractionDigits: 2,
   });
+}
+// Limits stated in whole shillings, e.g. "UGX 125,000".
+export function ugxWhole(value: number | string | bigint) {
+  return `UGX ${Number(value).toLocaleString("en-UG", { maximumFractionDigits: 0 })}`;
 }
 // PostgreSQL `date` values (YYYY-MM-DD) are calendar days, not instants.
 // Returns UTC midnight of the day, to format with timeZone "UTC" so the day

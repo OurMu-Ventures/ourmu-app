@@ -182,7 +182,7 @@ export default async function InvestmentPage({
   return (
     <>
       <InvestmentAccountSwitcher accounts={accounts} accountId={data.account_id ?? undefined} />
-      <p>
+      <p className="back-link">
         <Link className="text-link" href="/investments">
           ← Back to investments
         </Link>

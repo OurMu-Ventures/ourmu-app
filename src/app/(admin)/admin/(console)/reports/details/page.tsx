@@ -39,7 +39,7 @@ export default async function ReportDetailsPage({
   );
   return (
     <>
-      <p>
+      <p className="back-link">
         <Link className="text-link" href={`/admin/reports?${range}`}>
           ← Back to the report
         </Link>

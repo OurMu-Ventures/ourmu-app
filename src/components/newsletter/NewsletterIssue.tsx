@@ -17,7 +17,7 @@ export function NewsletterIssue({ slug, basePath, trackReading }: {
 
   return (
     <>
-      <p>
+      <p className="back-link">
         <Link className="text-link" href={basePath}>
           ← Back to newsletters{" "}
           <LinkStatus label="Back to newsletters" />

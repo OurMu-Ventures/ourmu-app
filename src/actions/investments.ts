@@ -11,7 +11,7 @@ import {
 } from "@/lib/activation-errors";
 import { effectiveInvestmentLimit } from "@/lib/investment-limits";
 import { reservationErrorMessage } from "@/lib/reservation-errors";
-import { ugx } from "@/lib/format";
+import { ugxWhole } from "@/lib/format";
 import { requireAdmin, requireInvestor } from "@/lib/auth";
 import { publicError, requestId, toBytea } from "@/lib/db";
 import { fingerprintRequestValue } from "@/lib/security/crypto";
@@ -105,7 +105,7 @@ export async function requestInvestment(
   if (!parsed.success)
     return {
       ok: false,
-      message: `Enter a whole-shilling amount from ${ugx(MIN_INVESTMENT_UGX)} to ${ugx(limitUgx)} and accept the current agreement.`,
+      message: `Enter a whole-shilling amount from ${ugxWhole(MIN_INVESTMENT_UGX)} to ${ugxWhole(limitUgx)} and accept the current agreement.`,
     };
   const requestHeaders = await headers();
   const ip = requestHeaders.get("x-forwarded-for")?.split(",")[0] ?? "unknown";

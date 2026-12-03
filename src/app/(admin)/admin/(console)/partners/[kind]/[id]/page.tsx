@@ -151,7 +151,7 @@ export default async function PartnerPortfolioPage({
 
   return (
     <>
-      <p>
+      <p className="back-link">
         <Link className="text-link" href={back}>
           ← Back to{" "}
           {back.startsWith("/admin/investments") ? "investments" : "partners"}

@@ -82,7 +82,7 @@ export default async function OfflineReinvestmentsPage({
     now < Date.parse(cycle.closes_at);
   return (
     <>
-      <p>
+      <p className="back-link">
         <Link className="text-link" href="/admin/maturities?tab=reinvestments">
           ← Back to reinvestments
         </Link>
