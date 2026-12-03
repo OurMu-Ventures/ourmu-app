@@ -14,15 +14,15 @@ export default async function AdminMfaPage({
   const params = await searchParams;
   const target = resolveNextPath(params.next, "admin");
   return (
-    <>
+    <main id="main" className="narrow">
       <p className="eyebrow">Administrator security</p>
       <h1 style={{ fontSize: "clamp(2.2rem,5vw,4rem)" }}>Verify MFA</h1>
       <p>
         Open the sign-in link in your email first — then enter the code from
-        your authenticator app below. Administrator routes and sensitive
-        actions require a TOTP authenticator and AAL2 session.
+        your authenticator app below. Administrator routes and sensitive actions
+        require a TOTP authenticator and AAL2 session.
       </p>
       <MfaPanel target={target} />
-    </>
+    </main>
   );
 }

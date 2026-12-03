@@ -140,6 +140,7 @@ export default async function AdminPage() {
         <article className="card">
           <p className="muted">Awaiting activation</p>
           <p className="stat">{awaitingActivation ?? 0}</p>
+          <Link href="/admin/activations">Review activations</Link>
           <p>
             Oldest pending: <strong>{oldestPendingAge}</strong>
           </p>
@@ -161,6 +162,7 @@ export default async function AdminPage() {
         <article className="card">
           <p className="muted">Failed jobs</p>
           <p className="stat">{failed ?? 0}</p>
+          <Link href="/admin/jobs">View jobs</Link>
         </article>
         <article className="card">
           <p className="muted">Open-cycle capacity</p>

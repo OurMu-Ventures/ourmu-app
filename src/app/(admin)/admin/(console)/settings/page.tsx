@@ -31,14 +31,14 @@ export default async function SettingsPage() {
           Active: {data.bank_name} · {data.account_name} · {data.account_number}
         </div>
       )}
-      <div className="card">
+      <div className="card" style={{ marginBottom: "1rem" }}>
         <h2>Maturity email contacts</h2>
         <MaturityEmailContactsForm
           contacts={maturitySettings?.contacts ?? []}
           enabled={maturitySettings?.enabled ?? false}
         />
       </div>
-      <div className="card">
+      <div className="card" style={{ marginBottom: "1rem" }}>
         <h2>Receiving bank instructions</h2>
         <BankInstructionsForm />
       </div>

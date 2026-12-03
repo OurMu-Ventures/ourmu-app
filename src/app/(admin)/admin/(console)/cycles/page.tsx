@@ -7,7 +7,7 @@ import {
   CycleForm,
   Tabs,
 } from "@/components/forms";
-import { SubmitButton } from "@/components/SubmitButton";
+import { PendingButton } from "@/components/ui/pending-button";
 import { formatBpsPercent } from "@/lib/actual-returns";
 import { requireAdmin } from "@/lib/auth";
 import { date, dateTime, ugx, units } from "@/lib/format";
@@ -28,10 +28,7 @@ type ActualReturnState = {
   difference_from_projection_ugx: number | null;
 };
 
-function recordingStatus(
-  state: ActualReturnState,
-  lateEntry: boolean,
-): string {
+function recordingStatus(state: ActualReturnState, lateEntry: boolean): string {
   if (state.blocked_reason === "legacy_settlement")
     return "Legacy per-investment settlement — this cycle cannot adopt a cycle-wide rate";
   if (state.blocked_reason === "settled")
@@ -103,6 +100,7 @@ export default async function CyclesPage() {
         <CycleForm />
         <AgreementVersionForm />
       </Tabs>
+      {!cycles?.length && <p className="muted">No investment cycles yet.</p>}
       {(cycles ?? []).map((item) => {
         const next = nextStatus[item.status as keyof typeof nextStatus];
         const state = states.get(item.id);
@@ -123,7 +121,9 @@ export default async function CyclesPage() {
                 <form action={setCycleStatus}>
                   <input type="hidden" name="cycleId" value={item.id} />
                   <input type="hidden" name="status" value={next[0]} />
-                  <SubmitButton pendingLabel="Working…">{next[1]}</SubmitButton>
+                  <PendingButton variant="secondary" pendingLabel="Working…">
+                    {next[1]}
+                  </PendingButton>
                 </form>
               )}
             </div>

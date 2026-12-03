@@ -1,11 +1,10 @@
 import Link from "next/link";
 
+import { dateTime, percent } from "@/lib/format";
 import { getNewsletterReadingAnalytics } from "@/lib/newsletter-analytics";
 
 function lastOpened(value: string | null) {
-  return value ? new Intl.DateTimeFormat("en-UG", {
-    dateStyle: "medium", timeStyle: "short", timeZone: "Africa/Kampala",
-  }).format(new Date(value)) : "—";
+  return value ? dateTime(value) : "—";
 }
 
 export async function NewsletterReadingAnalytics() {
@@ -30,7 +29,7 @@ export async function NewsletterReadingAnalytics() {
               <h3><Link href={`/admin/newsletters/${issue.slug}`}>{issue.title}</Link></h3>
               <div className="newsletter-analytics-metrics">
                 <div><p className="muted">Unique readers</p><p className="stat">{issue.readers} / {issue.audience}</p></div>
-                <div><p className="muted">Partner reach</p><p className="stat">{issue.audience ? `${Math.round(issue.readers / issue.audience * 100)}%` : "—"}</p></div>
+                <div><p className="muted">Partner reach</p><p className="stat">{issue.audience ? percent(issue.readers / issue.audience) : "—"}</p></div>
                 <div><p className="muted">Total opens</p><p className="stat">{issue.opens}</p></div>
                 <div><p className="muted">Reached the end</p><p className="stat">{issue.reachedEnd}</p></div>
               </div>

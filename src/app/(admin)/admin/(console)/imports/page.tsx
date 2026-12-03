@@ -56,7 +56,7 @@ export default async function ImportsPage() {
         </article>
       ))}
       {!batches?.length && (
-        <p className="notice">No production import has been staged.</p>
+        <p className="muted">No production import has been staged.</p>
       )}
       {Boolean(summaries?.length) && (
         <section className="table-wrap">

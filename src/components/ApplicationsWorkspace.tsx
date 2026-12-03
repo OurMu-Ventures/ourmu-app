@@ -251,7 +251,7 @@ export function ApplicationsWorkspace({
         </div>
       ) : (
         <>
-          {count === 0 && <p className="card">{empty[tab]}</p>}
+          {count === 0 && <p className="muted">{empty[tab]}</p>}
           {tab === "invitations"
             ? invitations.map((item) => (
                 <article className="card application-card" key={item.id}>
@@ -315,17 +315,23 @@ export function ApplicationsWorkspace({
               aria-label="Application pagination"
             >
               {page > 1 && (
-                <Link href={applicationsUrl(tab, page - 1)}>
+                <Link
+                  className="button-secondary"
+                  href={applicationsUrl(tab, page - 1)}
+                >
                   Previous
                   <LinkStatus label="Loading previous page" />
                 </Link>
               )}
-              <span>
+              <span className="muted">
                 Page {page} of {totalPages} · {count}{" "}
                 {count === 1 ? "record" : "records"}
               </span>
               {page < totalPages && (
-                <Link href={applicationsUrl(tab, page + 1)}>
+                <Link
+                  className="button-secondary"
+                  href={applicationsUrl(tab, page + 1)}
+                >
                   Next
                   <LinkStatus label="Loading next page" />
                 </Link>

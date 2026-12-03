@@ -25,7 +25,7 @@ export type DepositReservation = {
 function centsText(cents: bigint) {
   const negative = cents < 0n;
   const value = negative ? -cents : cents;
-  return `${negative ? "−" : ""}${ugx(Number(value / 100n))}${value % 100n ? `.${String(value % 100n).padStart(2, "0")}` : ""}`;
+  return `${negative ? "−" : ""}${ugx(Number(value) / 100)}`;
 }
 
 export function DepositAllocationForm({

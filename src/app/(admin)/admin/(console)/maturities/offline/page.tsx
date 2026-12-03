@@ -10,7 +10,9 @@ import {
   OfflineRevocationForm,
 } from "@/components/offline-reinvestment-forms";
 
-export const metadata: Metadata = { title: "Offline reinvestment authorizations" };
+export const metadata: Metadata = {
+  title: "Offline reinvestment authorizations",
+};
 
 export default async function OfflineReinvestmentsPage({
   searchParams,
@@ -81,7 +83,9 @@ export default async function OfflineReinvestmentsPage({
   return (
     <>
       <p className="eyebrow">Maturity review</p>
-      <h1 style={{ fontSize: "clamp(2.2rem,5vw,4rem)" }}>Offline reinvestment authorizations</h1>
+      <h1 style={{ fontSize: "clamp(2.2rem,5vw,4rem)" }}>
+        Offline reinvestment authorizations
+      </h1>
       <p>
         Record retained offline evidence for an unclaimed imported partner, then
         review completion. The investment stays with the legacy partner
@@ -205,12 +209,33 @@ export default async function OfflineReinvestmentsPage({
           )}
         </article>
       ))}
-      <nav aria-label="Offline authorization pages">
-        {page > 1 && <Link href={`?page=${page - 1}`}>Previous page</Link>}{" "}
-        {records?.length === 25 && (
-          <Link href={`?page=${page + 1}`}>Next page</Link>
-        )}
-      </nav>
+      {!records?.length && (
+        <article className="card">
+          <p className="muted">
+            {page > 1
+              ? "No authorizations on this page."
+              : "No offline authorizations recorded yet."}
+          </p>
+        </article>
+      )}
+      {(page > 1 || records?.length === 25) && (
+        <nav
+          className="admin-investment-pagination"
+          aria-label="Offline authorization pages"
+        >
+          {page > 1 && (
+            <Link className="button-secondary" href={`?page=${page - 1}`}>
+              Previous
+            </Link>
+          )}
+          <span className="muted">Page {page}</span>
+          {records?.length === 25 && (
+            <Link className="button-secondary" href={`?page=${page + 1}`}>
+              Next
+            </Link>
+          )}
+        </nav>
+      )}
     </>
   );
 }
