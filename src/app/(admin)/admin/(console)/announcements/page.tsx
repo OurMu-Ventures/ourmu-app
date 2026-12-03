@@ -49,7 +49,7 @@ export default async function AnnouncementsPage() {
   return (
     <>
       <p className="eyebrow">Partner communications</p>
-      <h1 style={{ fontSize: "clamp(2.2rem,5vw,4rem)" }}>Announcements</h1>
+      <h1 className="page-title">Announcements</h1>
       <h2>Partner Portal welcome email</h2>
       <p>
         One time launch note for active, non-test partner and admin accounts with a

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { date, dateTime } from "@/lib/format";
+import { date, dateTime, units, unitsSummary } from "@/lib/format";
 
 // Vercel runs in UTC; developer machines may sit behind or ahead of it.
 const ZONES = ["UTC", "America/Los_Angeles", "Pacific/Kiritimati"];
@@ -58,5 +58,13 @@ describe("dateTime", () => {
       // Mid-year, while Los Angeles observes daylight saving time.
       expect(dateTime("2026-06-30T09:15:00.000Z")).toBe("30 Jun 2026, 12:15");
     });
+  });
+});
+
+describe("unitsSummary", () => {
+  it("rounds summary unit counts to at most two decimals", () => {
+    expect(unitsSummary("1234.567891")).toBe("1,234.57");
+    expect(unitsSummary(500)).toBe("500");
+    expect(units("1234.567891")).toBe("1,234.567891");
   });
 });

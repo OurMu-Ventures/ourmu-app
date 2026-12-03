@@ -195,7 +195,7 @@ export default async function AdminDepositsPage({
   return (
     <>
       <p className="eyebrow">Payments</p>
-      <h1 style={{ fontSize: "clamp(2.2rem,5vw,4rem)" }}>Allocate bank deposit</h1>
+      <h1 className="page-title">Allocate bank deposit</h1>
       {allocated && (
         <div id="allocation-success" className="success" role="status" tabIndex={-1}>
           <strong>Deposit allocated.</strong>

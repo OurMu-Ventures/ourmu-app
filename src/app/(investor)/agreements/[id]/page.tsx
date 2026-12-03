@@ -16,7 +16,7 @@ export default async function AgreementPage({
   return (
     <>
       <p className="eyebrow">Private document</p>
-      <h1 style={{ fontSize: "clamp(2.2rem,5vw,4rem)" }}>
+      <h1 className="page-title">
         Investment agreement
       </h1>
       {url ? (

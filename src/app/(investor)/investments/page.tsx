@@ -38,7 +38,7 @@ export default async function InvestmentsPage({ searchParams = Promise.resolve({
       <div className="page-head">
         <div>
           <p className="eyebrow">{selected?.name ?? "All accounts"}</p>
-          <h1 style={{ fontSize: "clamp(2.2rem,5vw,4rem)" }}>Investments</h1>
+          <h1 className="page-title">Investments</h1>
         </div>
         <Button asChild>
           <Link href={accountHref("/investments/new", selected?.id ?? null)}>

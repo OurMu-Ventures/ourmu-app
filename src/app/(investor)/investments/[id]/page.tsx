@@ -183,7 +183,7 @@ export default async function InvestmentPage({
     <>
       <InvestmentAccountSwitcher accounts={accounts} accountId={data.account_id ?? undefined} />
       <p className="eyebrow">Investment record</p>
-      <h1 style={{ fontSize: "clamp(2.2rem,5vw,4rem)" }}>
+      <h1 className="page-title">
         {data.alias || cycleTitle}
       </h1>
       {data.alias && <p>{cycleTitle}</p>}

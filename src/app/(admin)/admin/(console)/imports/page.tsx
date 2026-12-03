@@ -22,7 +22,7 @@ export default async function ImportsPage() {
   return (
     <>
       <p className="eyebrow">Controlled production migration</p>
-      <h1 style={{ fontSize: "clamp(2.2rem,5vw,4rem)" }}>Data imports</h1>
+      <h1 className="page-title">Data imports</h1>
       {(batches ?? []).map((batch) => (
         <article
           className="card"

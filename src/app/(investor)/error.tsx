@@ -8,7 +8,7 @@ export default function PartnerError({
 }) {
   return (
     <div className="card" role="alert">
-      <h1 style={{ fontSize: "clamp(2.2rem,5vw,4rem)" }}>
+      <h1 className="page-title">
         Something went wrong
       </h1>
       <p>No sensitive details have been displayed. You can safely try again.</p>

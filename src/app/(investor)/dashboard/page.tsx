@@ -86,7 +86,7 @@ export default async function DashboardPage({ searchParams = Promise.resolve({})
   return (
     <>
       <p className="eyebrow">{selected?.name ?? "All accounts"}</p>
-      <h1 style={{ fontSize: "clamp(2.2rem,5vw,4rem)" }}>
+      <h1 className="page-title">
         Good day, {profile.legal_name.split(" ")[0]}.
       </h1>
       {profile.is_test && (
@@ -100,7 +100,7 @@ export default async function DashboardPage({ searchParams = Promise.resolve({})
         <div className="notice">
           <strong>Finish onboarding.</strong> KYC verification and next-of-kin
           details are required before requesting an investment.{" "}
-          <Link href="/profile">
+          <Link className="text-link" href="/profile">
             Complete profile <LinkStatus label="Opening profile" />
           </Link>
         </div>

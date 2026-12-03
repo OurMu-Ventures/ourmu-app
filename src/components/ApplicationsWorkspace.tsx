@@ -189,7 +189,7 @@ export function ApplicationsWorkspace({
       <div className="page-head applications-heading">
         <div>
           <p className="eyebrow">Partner enrollment</p>
-          <h1>Applications</h1>
+          <h1 className="page-title">Applications</h1>
           <p className="muted">
             Invite applicants and manage their application journey.
           </p>

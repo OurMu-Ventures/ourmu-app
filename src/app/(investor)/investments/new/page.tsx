@@ -24,7 +24,7 @@ export default async function NewInvestmentPage({
     return (
       <>
         <p className="eyebrow">New investment</p>
-        <h1 style={{ fontSize: "clamp(2.2rem,5vw,4rem)" }}>Choose an investment account</h1>
+        <h1 className="page-title">Choose an investment account</h1>
         <p>Select the account for this investment.</p>
         <div className="cycle-list">
           {accounts
@@ -65,7 +65,7 @@ export default async function NewInvestmentPage({
     return (
       <>
         <p className="eyebrow">New investment</p>
-        <h1 style={{ fontSize: "clamp(2.2rem,5vw,4rem)" }}>No cycle is open</h1>
+        <h1 className="page-title">No cycle is open</h1>
         <p>OURMU will email approved partners when a new cycle is available.</p>
       </>
     );
@@ -73,7 +73,7 @@ export default async function NewInvestmentPage({
     return (
       <>
         <p className="eyebrow">New investment</p>
-        <h1 style={{ fontSize: "clamp(2.2rem,5vw,4rem)" }}>Complete your profile first</h1>
+        <h1 className="page-title">Complete your profile first</h1>
         <p>Next-of-kin details are required for the final agreement.</p>
       </>
     );
@@ -81,7 +81,7 @@ export default async function NewInvestmentPage({
     return (
       <>
         <p className="eyebrow">New investment</p>
-        <h1 style={{ fontSize: "clamp(2.2rem,5vw,4rem)" }}>KYC verification is required</h1>
+        <h1 className="page-title">KYC verification is required</h1>
         <p>
           An administrator must complete offline verification before you can
           invest.
@@ -94,7 +94,7 @@ export default async function NewInvestmentPage({
   return (
     <>
       <p className="eyebrow">New investment</p>
-      <h1 style={{ fontSize: "clamp(2.2rem,5vw,4rem)" }}>{cycle.name}</h1>
+      <h1 className="page-title">{cycle.name}</h1>
       <div className="grid">
         <article className="card">
           <p className="muted">

@@ -13,7 +13,7 @@ export default async function AccountsPage() {
   return (
     <>
       <p className="eyebrow">Your accounts</p>
-      <h1 style={{ fontSize: "clamp(2.2rem,5vw,4rem)" }}>Investment accounts</h1>
+      <h1 className="page-title">Investment accounts</h1>
       <p>
         Keep separate investment balances under your verified name. Your partner
         investment limit applies across all accounts in each cycle.

@@ -25,7 +25,7 @@ export default async function SettingsPage() {
   return (
     <>
       <p className="eyebrow">Operational configuration</p>
-      <h1 style={{ fontSize: "clamp(2.2rem,5vw,4rem)" }}>Settings</h1>
+      <h1 className="page-title">Settings</h1>
       {data && (
         <div className="notice">
           Active: {data.bank_name} · {data.account_name} · {data.account_number}

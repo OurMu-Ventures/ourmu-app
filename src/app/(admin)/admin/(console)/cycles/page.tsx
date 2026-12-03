@@ -88,7 +88,7 @@ export default async function CyclesPage() {
   return (
     <>
       <p className="eyebrow">Terms and capacity</p>
-      <h1 style={{ fontSize: "clamp(2.2rem,5vw,4rem)" }}>Investment cycles</h1>
+      <h1 className="page-title">Investment cycles</h1>
       {required.length > 0 && (
         <div className="notice actual-return-required" role="alert">
           <strong>Actual return required</strong> for{" "}

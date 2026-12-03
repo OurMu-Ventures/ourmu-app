@@ -913,7 +913,7 @@ export function MaturityEmailContactsForm({
         Team email addresses (one per line)
         <textarea name="contacts" defaultValue={contacts.join("\n")} rows={4} />
       </label>
-      <label>
+      <label className="checkbox">
         <input name="enabled" type="checkbox" defaultChecked={enabled} /> Enable
         maturity email copies and team replies
       </label>

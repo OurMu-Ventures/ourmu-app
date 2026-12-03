@@ -59,7 +59,7 @@ export default async function ProfilePage() {
   return (
     <>
       <p className="eyebrow">Profile and contract contact</p>
-      <h1 style={{ fontSize: "clamp(2.2rem,5vw,4rem)" }}>
+      <h1 className="page-title">
         {profile.legal_name}
       </h1>
       <div className="grid">

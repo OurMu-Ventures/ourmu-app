@@ -63,7 +63,7 @@ export default async function ReportsPage({
   return (
     <>
       <p className="eyebrow">Reporting</p>
-      <h1 style={{ fontSize: "clamp(2.2rem,5vw,4rem)" }}>
+      <h1 className="page-title">
         Investment activity report
       </h1>
       <section className="period-report" aria-label="Period report">

@@ -121,7 +121,7 @@ export default async function AdminInvestmentsPage({
   return (
     <>
       <p className="eyebrow">Partner investment records</p>
-      <h1 style={{ fontSize: "clamp(2.2rem,5vw,4rem)" }}>Investments</h1>
+      <h1 className="page-title">Investments</h1>
       <p className="notice">
         Browse all partner investment records. Review and activate pending
         reservations on the <Link href="/admin/activations">Activations</Link>{" "}

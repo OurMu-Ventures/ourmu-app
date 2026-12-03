@@ -132,6 +132,8 @@ export function DepositSlips({
       setBusy(false);
     }
   }
+  // Partners with uploads closed and nothing on file have nothing to see.
+  if (!admin && !uploadsEnabled && files.length === 0 && !message) return null;
   return (
     <section className="card" id="deposit-slips" style={{ marginTop: "1rem" }}>
       <h2>

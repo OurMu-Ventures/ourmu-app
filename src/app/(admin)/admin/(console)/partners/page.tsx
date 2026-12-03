@@ -120,7 +120,7 @@ export default async function PartnersPage({
   return (
     <>
       <p className="eyebrow">Partner records</p>
-      <h1 style={{ fontSize: "clamp(2.2rem,5vw,4rem)" }}>Partners</h1>
+      <h1 className="page-title">Partners</h1>
       <p className="muted">
         Search by name or email, then open a partner&apos;s portfolio. Unclaimed
         imported partners are included and labelled.

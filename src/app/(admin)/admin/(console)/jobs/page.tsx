@@ -254,7 +254,7 @@ export default async function JobsPage() {
   return (
     <>
       <p className="eyebrow">Durable side effects</p>
-      <h1 style={{ fontSize: "clamp(2.2rem,5vw,4rem)" }}>Jobs</h1>
+      <h1 className="page-title">Jobs</h1>
       {hold && (
         <p className="notice" role="status">
           {holdNotice(hold.code, dateTime(hold.until))}{" "}

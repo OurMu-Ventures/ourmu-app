@@ -59,7 +59,10 @@ export function InvestmentAccountSwitcher({
           ))}
         </select>
       </label>
-      <Link href={`/accounts?account=${encodeURIComponent(selected)}`}>
+      <Link
+        className="text-link"
+        href={`/accounts?account=${encodeURIComponent(selected)}`}
+      >
         Manage accounts
       </Link>
     </div>

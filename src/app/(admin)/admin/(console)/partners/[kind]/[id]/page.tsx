@@ -159,7 +159,7 @@ export default async function PartnerPortfolioPage({
       <div className="page-head">
         <div>
           <p className="eyebrow">Partner portfolio</p>
-          <h1 style={{ fontSize: "clamp(2.2rem,5vw,4rem)" }}>
+          <h1 className="page-title">
             {partner.name}&rsquo;s portfolio
           </h1>
           <PartnerIdentity partner={partner} />

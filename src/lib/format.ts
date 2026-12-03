@@ -10,6 +10,13 @@ export function units(value: number | string) {
     maximumFractionDigits: 6,
   });
 }
+// Summary tiles: unit counts rounded to at most two decimals. Ledgers keep
+// the exact six-decimal units() above.
+export function unitsSummary(value: number | string) {
+  return Number(value).toLocaleString("en-UG", {
+    maximumFractionDigits: 2,
+  });
+}
 // PostgreSQL `date` values (YYYY-MM-DD) are calendar days, not instants.
 // Returns UTC midnight of the day, to format with timeZone "UTC" so the day
 // cannot shift with the runtime zone; NaN for days that do not exist (e.g.

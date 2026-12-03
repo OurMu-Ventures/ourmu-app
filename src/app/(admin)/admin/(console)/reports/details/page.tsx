@@ -37,7 +37,7 @@ export default async function ReportDetailsPage({
         </Link>
       </p>
       <p className="eyebrow">Reporting</p>
-      <h1 style={{ fontSize: "clamp(2.2rem,5vw,4rem)" }}>{REPORT_VIEWS[view]}</h1>
+      <h1 className="page-title">{REPORT_VIEWS[view]}</h1>
       <p className="muted">
         {view === "trend"
           ? "The last 12 months"

@@ -96,7 +96,7 @@ export default async function AdminActivationsPage({
   return (
     <>
       <p className="eyebrow">Pending investment reservations</p>
-      <h1 style={{ fontSize: "clamp(2.2rem,5vw,4rem)" }}>Activations</h1>
+      <h1 className="page-title">Activations</h1>
       {activated && (
         <div
           id="activation-success"

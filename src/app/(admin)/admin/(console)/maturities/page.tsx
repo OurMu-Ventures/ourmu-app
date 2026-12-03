@@ -134,7 +134,7 @@ export default async function AdminMaturitiesPage({
   return (
     <>
       <p className="eyebrow">Maturity review</p>
-      <h1 style={{ fontSize: "clamp(2.2rem,5vw,4rem)" }}>
+      <h1 className="page-title">
         Maturity instructions
       </h1>
       <p className="notice">

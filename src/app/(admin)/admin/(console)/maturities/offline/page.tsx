@@ -83,7 +83,7 @@ export default async function OfflineReinvestmentsPage({
   return (
     <>
       <p className="eyebrow">Maturity review</p>
-      <h1 style={{ fontSize: "clamp(2.2rem,5vw,4rem)" }}>
+      <h1 className="page-title">
         Offline reinvestment authorizations
       </h1>
       <p>

@@ -16,7 +16,7 @@ export default async function ReceiptPage({
   return (
     <>
       <p className="eyebrow">Investment receipt</p>
-      <h1 style={{ fontSize: "clamp(2.2rem,5vw,4rem)" }}>Receipt</h1>
+      <h1 className="page-title">Receipt</h1>
       {url ? (
         <>
           <p>

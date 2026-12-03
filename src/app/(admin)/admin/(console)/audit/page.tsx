@@ -15,7 +15,7 @@ export default async function AuditPage() {
   return (
     <>
       <p className="eyebrow">Append-only history</p>
-      <h1 style={{ fontSize: "clamp(2.2rem,5vw,4rem)" }}>Audit events</h1>
+      <h1 className="page-title">Audit events</h1>
       {error ? (
         <p className="notice" role="alert">
           Audit events are unavailable.

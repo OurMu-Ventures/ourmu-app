@@ -4,7 +4,7 @@ import { cva, type VariantProps } from "class-variance-authority";
 
 import { cn } from "@/lib/utils";
 
-const buttonVariants = cva(
+const baseButtonVariants = cva(
   "inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-transparent px-4 text-sm font-bold transition-colors focus-visible:outline-[3px] focus-visible:outline-[rgba(215,167,71,0.45)] focus-visible:outline-offset-2 disabled:pointer-events-none disabled:opacity-55",
   {
     variants: {
@@ -25,9 +25,17 @@ const buttonVariants = cva(
   },
 );
 
+/** Variant classes run through cn/twMerge, so a variant's border or colour
+ *  replaces the base one even when callers use the classes directly. */
+function buttonVariants(
+  props?: Parameters<typeof baseButtonVariants>[0],
+): string {
+  return cn(baseButtonVariants(props));
+}
+
 export interface ButtonProps
   extends React.ButtonHTMLAttributes<HTMLButtonElement>,
-    VariantProps<typeof buttonVariants> {
+    VariantProps<typeof baseButtonVariants> {
   asChild?: boolean;
 }
 
@@ -41,7 +49,7 @@ export function Button({
   const Comp = asChild ? Slot : "button";
   return (
     <Comp
-      className={cn(buttonVariants({ variant, size, className }))}
+      className={buttonVariants({ variant, size, className })}
       {...props}
     />
   );
