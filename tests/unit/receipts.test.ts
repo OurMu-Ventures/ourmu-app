@@ -37,14 +37,71 @@ describe("investment receipt email", () => {
         amountUgx: formatUgxExact("1625000.50"),
         receiptNumber: "OURMU-2026-000002",
         isReinvestment: true,
-        originalInvestmentRef: "orig-investment-id",
+        originalCycleName: "June 2026",
         actionUrl: "https://example.com/investments/xyz",
       },
     });
+    expect(email.subject).toBe("Your OURMU reinvestment is active");
     expect(email.html).toContain("Reinvestment Receipt");
     expect(email.html).toContain("transferred from your matured investment");
-    expect(email.html).toContain("orig-investment-id");
+    expect(email.html).toContain("from your matured June 2026 investment");
     expect(email.html).toContain("UGX 1,625,000.50");
+    expect(email.html).not.toContain("paid out");
+    expect(email.html).not.toContain("signed agreement");
+  });
+
+  it("reports the payout when the receipt is the only fulfilment email", () => {
+    const email = renderTransactionalEmail({
+      template: "investment_activated",
+      activationReceipt: {
+        partnerName: "Joint A and B",
+        amountUgx: formatUgxExact("10000000"),
+        receiptNumber: "OURMU-2026-000003",
+        isReinvestment: true,
+        originalCycleName: "June 2026",
+        settlement: {
+          returnUgx: formatUgxExact("2500000"),
+          payoutUgx: formatUgxExact("2500000"),
+        },
+        agreementAvailable: true,
+        actionUrl: "https://example.com/investments/xyz",
+      },
+    });
+    const sentence =
+      "Your matured investment returned UGX 2,500,000.00. UGX 2,500,000.00 was paid out to you and UGX 10,000,000.00 was reinvested.";
+    const text = "text" in email ? email.text : undefined;
+    expect(email.html).toContain(sentence);
+    expect(text).toContain(sentence);
+    expect(email.html).toContain(
+      "Your signed agreement can be downloaded from the same page.",
+    );
+    expect(text).toContain("signed agreement");
+  });
+
+  it("says nothing was paid out when the whole value was reinvested", () => {
+    const email = renderTransactionalEmail({
+      template: "investment_activated",
+      activationReceipt: {
+        amountUgx: formatUgxExact("12500000"),
+        isReinvestment: true,
+        settlement: { returnUgx: formatUgxExact("2500000"), payoutUgx: "" },
+      },
+    });
+    expect(email.html).toContain(
+      "Your matured investment returned UGX 2,500,000.00. The full value of UGX 12,500,000.00 was reinvested and nothing was paid out.",
+    );
+  });
+
+  it("keeps new-investment wording free of settlement details", () => {
+    const email = renderTransactionalEmail({
+      template: "investment_activated",
+      activationReceipt: {
+        amountUgx: formatUgxExact("125000"),
+        settlement: { returnUgx: "UGX 1.00", payoutUgx: "UGX 1.00" },
+      },
+    });
+    expect(email.subject).toBe("Your OURMU investment is active");
+    expect(email.html).not.toContain("matured investment returned");
   });
 });
 

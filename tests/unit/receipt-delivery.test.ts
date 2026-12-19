@@ -20,6 +20,10 @@ const state = vi.hoisted(() => ({
   receiptError: null as null | { message: string },
   trackingError: null as null | { message: string },
   downloadFile: null as null | { arrayBuffer: () => Promise<ArrayBuffer> },
+  agreement: null as null | { id: string },
+  agreementError: null as null | { message: string },
+  instruction: null as null | Record<string, unknown>,
+  originalCycleName: null as null | string,
 }));
 
 function handle(table: string, ops: Op[]): { data: unknown; error: unknown } {
@@ -35,11 +39,21 @@ function handle(table: string, ops: Op[]): { data: unknown; error: unknown } {
     if (terminal === "maybeSingle") return { data: state.receipt, error: null };
     return { data: state.receipt ? [state.receipt] : [], error: null };
   }
+  if (table === "investment_agreements")
+    return { data: state.agreement, error: state.agreementError };
+  if (table === "maturity_instructions")
+    return { data: state.instruction, error: null };
   if (table === "investments")
     return {
       data: state.investmentMissing
         ? null
-        : { investor_id: state.investorId, status: state.investmentStatus },
+        : {
+            investor_id: state.investorId,
+            status: state.investmentStatus,
+            investment_cycles: state.originalCycleName
+              ? { name: state.originalCycleName }
+              : null,
+          },
       error: state.investmentError,
     };
   if (table === "jobs") {
@@ -143,6 +157,10 @@ beforeEach(() => {
   state.receiptError = null;
   state.trackingError = null;
   state.downloadFile = null;
+  state.agreement = null;
+  state.agreementError = null;
+  state.instruction = null;
+  state.originalCycleName = null;
 });
 
 describe("maturity email routing", () => {
@@ -289,6 +307,96 @@ describe("receipt fan-out guard", () => {
     const attachments = sent.attachments as Array<{ filename: string }>;
     expect(attachments).toHaveLength(1);
     expect(attachments[0].filename).toBe("OURMU-2026-000007.pdf");
+    expect(sent.activationReceipt).toMatchObject({ agreementAvailable: false });
+    expect(sent.activationReceipt).not.toHaveProperty("settlement");
+  });
+
+  const reinvestmentReceipt = () => ({
+    id: "rcpt-2",
+    investment_id: "inv-1",
+    investor_id: "u1",
+    source: "reinvestment",
+    receipt_number: "OURMU-2026-000008",
+    partner_name: "Test Partner",
+    amount_ugx: "10000000",
+    investment_account_name: null,
+    original_investment_id: "inv-0",
+    pdf_status: "ready",
+    pdf_path: "u1/rcpt-2.pdf",
+  });
+  const reinvestmentJob = () =>
+    sendEmailJob({
+      template: "investment_activated",
+      to: "a@example.com",
+      accountEmailId: "e1",
+      receiptId: "rcpt-2",
+    });
+  const sentReceipt = () =>
+    (state.send.mock.calls as unknown as unknown[][])[0]?.[0] as Record<
+      string,
+      unknown
+    >;
+
+  it("reports the fulfilment on a reinvestment receipt email", async () => {
+    state.receipt = reinvestmentReceipt();
+    state.downloadFile = { arrayBuffer: async () => new Uint8Array([1]).buffer };
+    state.agreement = { id: "agr-1" };
+    state.originalCycleName = "June 2026";
+    state.instruction = {
+      status: "fulfilled",
+      actual_roi_ugx: 2500000,
+      actual_payout_ugx: 2500000,
+    };
+    await expect(deliverJobEmail(reinvestmentJob())).resolves.toBe("resend-1");
+    expect(sentReceipt().activationReceipt).toMatchObject({
+      isReinvestment: true,
+      agreementAvailable: true,
+      originalCycleName: "June 2026",
+      settlement: {
+        returnUgx: "UGX 2,500,000.00",
+        payoutUgx: "UGX 2,500,000.00",
+      },
+    });
+    const lookup = state.calls.find(
+      (call) => call.table === "maturity_instructions",
+    );
+    expect(lookup?.ops).toContainEqual({
+      m: "eq",
+      args: ["fulfilled_investment_id", "inv-1"],
+    });
+  });
+
+  it("marks a full reinvestment as having no payout", async () => {
+    state.receipt = reinvestmentReceipt();
+    state.downloadFile = { arrayBuffer: async () => new Uint8Array([1]).buffer };
+    state.instruction = {
+      status: "fulfilled",
+      actual_roi_ugx: 2500000,
+      actual_payout_ugx: 0,
+    };
+    await deliverJobEmail(reinvestmentJob());
+    expect(sentReceipt().activationReceipt).toMatchObject({
+      settlement: { returnUgx: "UGX 2,500,000.00", payoutUgx: "" },
+    });
+  });
+
+  it("sends an offline reinvestment receipt without settlement details", async () => {
+    state.receipt = reinvestmentReceipt();
+    state.downloadFile = { arrayBuffer: async () => new Uint8Array([1]).buffer };
+    await deliverJobEmail(reinvestmentJob());
+    expect(sentReceipt().activationReceipt).not.toHaveProperty("settlement");
+    expect(sentReceipt().activationReceipt).toMatchObject({
+      agreementAvailable: false,
+    });
+  });
+
+  it("retries instead of sending when the agreement lookup fails", async () => {
+    state.receipt = reinvestmentReceipt();
+    state.agreementError = { message: "db down" };
+    await expect(deliverJobEmail(reinvestmentJob())).rejects.toThrow(
+      "AGREEMENT_LOOKUP_FAILED",
+    );
+    expect(state.send).not.toHaveBeenCalled();
   });
 });
 

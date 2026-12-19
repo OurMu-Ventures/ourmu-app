@@ -738,13 +738,9 @@ async function generateAgreement(investmentId: string) {
     })
     .eq("id", acceptance.id);
   if (updateError) throw new Error("PDF_RECORD_FAILED");
-  const { error: queueError } = await admin.from("jobs").insert({
-    kind: "send_email",
-    entity_type: "investment",
-    entity_id: investment.id,
-    payload: { template: "agreement_ready" },
-  });
-  if (queueError) throw new Error("EMAIL_QUEUE_FAILED");
+  // No separate "agreement is ready" email: the activation email, sent with
+  // the receipt, points to the same investment page where the agreement is
+  // downloaded.
 }
 
 async function fetchReceipt(receiptId: string): Promise<ReceiptRow | null> {
@@ -958,7 +954,7 @@ export async function deliverJobEmailWithOutcome(
         amountUgx: formatUgxExact(receipt.amount_ugx),
         receiptNumber: receipt.receipt_number,
         isReinvestment: receipt.source === "reinvestment",
-        originalInvestmentRef: receipt.original_investment_id,
+        ...(await activationContext(receipt)),
         actionUrl,
       };
       if (receipt.pdf_path && receipt.pdf_status === "ready") {
@@ -1054,6 +1050,61 @@ export async function deliverJobEmailWithOutcome(
     signal: operationScope.getStore(),
   });
   return { messageId, fanOutCount: 0, suppressed: false };
+}
+
+// What the activation email says beyond the receipt itself: whether a signed
+// agreement is on the investment page, which matured investment a
+// reinvestment came from, and how that maturity was settled. A fulfilment that
+// reinvests sends no separate fulfilment notice, so this email reports the
+// payout. Lookup failures retry rather than send an email missing those facts.
+async function activationContext(receipt: ReceiptRow): Promise<{
+  agreementAvailable: boolean;
+  originalCycleName?: string;
+  settlement?: { returnUgx: string; payoutUgx: string };
+}> {
+  const admin = jobAdminClient();
+  const { data: agreement, error: agreementError } = await admin
+    .from("investment_agreements")
+    .select("id")
+    .eq("investment_id", receipt.investment_id)
+    .maybeSingle();
+  if (agreementError) throw new Error("AGREEMENT_LOOKUP_FAILED");
+  const context: Awaited<ReturnType<typeof activationContext>> = {
+    agreementAvailable: Boolean(agreement),
+  };
+  if (receipt.source !== "reinvestment" || !receipt.original_investment_id)
+    return context;
+  const { data: original, error: originalError } = await admin
+    .from("investments")
+    .select("investment_cycles(name)")
+    .eq("id", receipt.original_investment_id)
+    .maybeSingle();
+  if (originalError) throw new Error("INVESTMENT_LOOKUP_FAILED");
+  const cycle = Array.isArray(original?.investment_cycles)
+    ? original.investment_cycles[0]
+    : original?.investment_cycles;
+  if (cycle?.name) context.originalCycleName = cycle.name;
+  // Offline-authorized reinvestments have no maturity instruction.
+  const { data: instruction, error: instructionError } = await admin
+    .from("maturity_instructions")
+    .select("status,actual_roi_ugx,actual_payout_ugx")
+    .eq("fulfilled_investment_id", receipt.investment_id)
+    .maybeSingle();
+  if (instructionError) throw new Error("INSTRUCTION_LOOKUP_FAILED");
+  if (
+    instruction?.status === "fulfilled" &&
+    instruction.actual_roi_ugx != null &&
+    instruction.actual_payout_ugx != null
+  ) {
+    context.settlement = {
+      returnUgx: formatUgxExact(String(instruction.actual_roi_ugx)),
+      payoutUgx:
+        Number(instruction.actual_payout_ugx) > 0
+          ? formatUgxExact(String(instruction.actual_payout_ugx))
+          : "",
+    };
+  }
+  return context;
 }
 
 // Reservation emails explain the manual expiry policy.

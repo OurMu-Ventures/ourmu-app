@@ -918,8 +918,9 @@ export function MaturityEmailContactsForm({
         maturity email copies and team replies
       </label>
       <p>
-        CC contacts receive investment details and are visible to recipients. A
-        normal reply reaches every listed address.
+        These contacts are copied on maturity notices and action-needed emails
+        only. They receive investment details and are visible to recipients. A
+        normal reply to any maturity email reaches every listed address.
       </p>
       <ActionButton>Save maturity email contacts</ActionButton>
       <StateMessage state={state} />

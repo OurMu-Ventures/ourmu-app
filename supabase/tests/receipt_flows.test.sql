@@ -1,5 +1,5 @@
 begin;
-select plan(50);
+select plan(53);
 
 -- Receipt flow integration, executed as service_role (the only role granted
 -- the activation functions). Covers the allocator grant, bank activation,
@@ -161,6 +161,16 @@ select is(
     and entity_id = (select fulfilled_investment_id from public.maturity_instructions where id = 'aaaaaaaa-1111-1111-1111-aaaaaaaaaaaa')
     and payload->>'template' = 'investment_activated'),
   0, 'reinvestment does not queue a bare activation email');
+-- One email per fulfilment: the receipt email reports the payout.
+select is(
+  (select count(*)::integer from public.jobs where kind = 'send_email'
+    and entity_id = 'eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee'
+    and payload->>'template' = 'maturity_fulfilled'),
+  0, 'a fulfilment that reinvests queues no separate fulfilment notice');
+select is(
+  (select count(*)::integer from public.jobs where kind = 'generate_agreement_pdf'
+    and entity_id = (select fulfilled_investment_id from public.maturity_instructions where id = 'aaaaaaaa-1111-1111-1111-aaaaaaaaaaaa')),
+  1, 'reinvestment still queues the agreement document');
 
 -- Payout-only fulfillment creates no new receipt.
 select ok(
@@ -174,6 +184,11 @@ select is(
 select is(
   (select fulfilled_investment_id from public.maturity_instructions where id = 'bbbbbbbb-2222-2222-2222-bbbbbbbbbbbb'),
   null, 'payout-only fulfillment links no rollover investment');
+select is(
+  (select count(*)::integer from public.jobs where kind = 'send_email'
+    and entity_id = (select investment_id from public.maturity_instructions where id = 'bbbbbbbb-2222-2222-2222-bbbbbbbbbbbb')
+    and payload->>'template' = 'maturity_fulfilled'),
+  1, 'payout-only fulfilment queues its fulfilment notice');
 
 -- Receipt business details are immutable once issued.
 select throws_ok($$update public.investment_receipts set amount_ugx = 1
