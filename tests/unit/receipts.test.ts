@@ -63,7 +63,7 @@ describe("investment receipt email", () => {
           returnUgx: formatUgxExact("2500000"),
           payoutUgx: formatUgxExact("2500000"),
         },
-        agreementAvailable: true,
+        agreement: "ready",
         actionUrl: "https://example.com/investments/xyz",
       },
     });
@@ -73,7 +73,7 @@ describe("investment receipt email", () => {
     expect(email.html).toContain(sentence);
     expect(text).toContain(sentence);
     expect(email.html).toContain(
-      "Your signed agreement can be downloaded from the same page.",
+      "is attached to this email and available from your investment page. Your signed agreement can be downloaded from your investment page.",
     );
     expect(text).toContain("signed agreement");
   });
@@ -89,6 +89,23 @@ describe("investment receipt email", () => {
     });
     expect(email.html).toContain(
       "Your matured investment returned UGX 2,500,000.00. The full value of UGX 12,500,000.00 was reinvested and nothing was paid out.",
+    );
+  });
+
+  it("does not promise an attachment or agreement that is not ready", () => {
+    const email = renderTransactionalEmail({
+      template: "investment_activated",
+      activationReceipt: {
+        amountUgx: formatUgxExact("125000"),
+        receiptNumber: "OURMU-2026-000004",
+        receiptAttached: false,
+        agreement: "pending",
+      },
+    });
+    expect(email.html).not.toContain("is attached");
+    expect(email.html).not.toContain("can be downloaded");
+    expect(email.html).toContain(
+      "Investment Receipt <strong>OURMU-2026-000004</strong> is being prepared and will be available from your investment page. Your signed agreement is being prepared and will be available from your investment page.",
     );
   });
 

@@ -56,8 +56,10 @@ export type ActivationReceiptInput = {
    * whole value was reinvested.
    */
   settlement?: { returnUgx: string; payoutUgx: string };
-  /** A signed agreement can be downloaded from the investment page. */
-  agreementAvailable?: boolean;
+  /** The investment's signed agreement: downloadable, or still generating. */
+  agreement?: "ready" | "pending";
+  /** False when the receipt document is not attached to this email. */
+  receiptAttached?: boolean;
   actionUrl?: string;
 };
 
@@ -223,10 +225,16 @@ function renderInvestmentActivatedEmail(
         ? `${settled.payoutUgx} was paid out to you${amount ? ` and ${amount} was reinvested` : ""}.`
         : `The full value${amount ? ` of ${amount}` : ""} was reinvested and nothing was paid out.`)
     : "";
-  const agreementLine = receipt?.agreementAvailable
-    ? " Your signed agreement can be downloaded from the same page."
-    : "";
-  const receiptLine = receiptNo
+  const agreementText =
+    receipt?.agreement === "ready"
+      ? "Your signed agreement can be downloaded from your investment page."
+      : receipt?.agreement === "pending"
+        ? "Your signed agreement is being prepared and will be available from your investment page."
+        : "";
+  const agreementLine = agreementText ? ` ${agreementText}` : "";
+  const receiptLine = receiptNo && receipt?.receiptAttached === false
+    ? `Your ${isReinvest ? "Reinvestment" : "Investment"} Receipt <strong>${escapeHtml(receiptNo)}</strong> is being prepared and will be available from your investment page.${agreementLine}`
+    : receiptNo
     ? `Your ${isReinvest ? "Reinvestment" : "Investment"} Receipt <strong>${escapeHtml(receiptNo)}</strong> is attached to this email and available from your investment page.${agreementLine}`
     : `Your ${isReinvest ? "reinvestment" : "investment"} receipt is being prepared and will be available from your investment page.${agreementLine}`;
   const action = actionUrl
@@ -252,9 +260,7 @@ function renderInvestmentActivatedEmail(
       (fallback.detail ? `${fallback.detail} ` : "") +
       (settlement ? `${settlement} ` : "") +
       (receiptNo ? `Receipt ${receiptNo}. ` : "") +
-      (receipt?.agreementAvailable
-        ? "Your signed agreement can be downloaded from your investment page. "
-        : "") +
+      (agreementText ? `${agreementText} ` : "") +
       (actionUrl ? `View your investment: ${actionUrl}` : ""),
   };
 }
