@@ -8,6 +8,12 @@ const state = vi.hoisted(() => ({
   deferError: false,
   budgetError: null as null | string,
   investment: null as null | Record<string, unknown>,
+  receipt: null as null | Record<string, unknown>,
+  inserts: [] as Array<Record<string, unknown>>,
+  ensureReceipt: vi.fn(),
+}));
+vi.mock("@/lib/receipts/generate", () => ({
+  ensureReceiptPdf: (...args: unknown[]) => state.ensureReceipt(...args),
 }));
 vi.mock("@/lib/email/send", () => ({
   sendTransactionalEmail: (...args: unknown[]) => state.send(...args),
@@ -30,6 +36,8 @@ vi.mock("@/lib/supabase/admin", () => ({
             data: state.investment ? [state.investment] : [],
             error: null,
           };
+        if (table === "investment_receipts")
+          return { data: state.receipt ? [state.receipt] : [], error: null };
         if (table !== "jobs") return { data: null, error: null };
         let rows = state.rows.filter((row) =>
           filters.every((filter) => filter(row)),
@@ -60,6 +68,10 @@ vi.mock("@/lib/supabase/admin", () => ({
         };
       };
       const q = {
+        insert: async (value: Record<string, unknown>) => {
+          state.inserts.push({ table, ...value });
+          return { error: null };
+        },
         select: (value: string) => {
           columns = value;
           return q;
@@ -170,6 +182,9 @@ beforeEach(() => {
   state.deferError = false;
   state.budgetError = null;
   state.investment = null;
+  state.receipt = null;
+  state.inserts = [];
+  state.ensureReceipt.mockReset();
 });
 afterEach(() => vi.useRealTimers());
 describe("quota-aware email worker", () => {
@@ -358,5 +373,53 @@ describe("quota-aware email worker", () => {
     expect(quotaRetryAt("EMAIL_MONTHLY_QUOTA_EXCEEDED", start)).toBe(
       "2026-10-04T19:00:00.000Z",
     );
+  });
+});
+describe("receipt generation that fails for good", () => {
+  const receiptJob = (attempts: number) =>
+    job("receipt-job", {
+      kind: "generate_receipt_pdf",
+      entity_type: "investment_receipt",
+      entity_id: "rcpt-1",
+      payload: {},
+      attempts,
+    });
+  beforeEach(() => {
+    state.receipt = {
+      id: "rcpt-1",
+      investment_id: "inv-1",
+      pdf_status: "failed",
+      pdf_path: null,
+    };
+    state.ensureReceipt.mockRejectedValue(new Error("PDF_UPLOAD_FAILED"));
+  });
+
+  it("still sends the activation email, without the attachment", async () => {
+    state.rows = [receiptJob(7)];
+    await processDueJobs();
+    expect(state.rows[0]).toMatchObject({
+      status: "dead",
+      last_error_code: "PDF_UPLOAD_FAILED",
+    });
+    expect(state.inserts).toEqual([
+      {
+        table: "jobs",
+        kind: "send_email",
+        entity_type: "investment",
+        entity_id: "inv-1",
+        payload: {
+          template: "investment_activated",
+          receiptId: "rcpt-1",
+          receiptPending: true,
+        },
+      },
+    ]);
+  });
+
+  it("queues nothing while the receipt job can still retry", async () => {
+    state.rows = [receiptJob(0)];
+    await processDueJobs();
+    expect(state.rows[0]).toMatchObject({ status: "failed" });
+    expect(state.inserts).toHaveLength(0);
   });
 });

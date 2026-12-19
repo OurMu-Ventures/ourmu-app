@@ -48,7 +48,18 @@ export type ActivationReceiptInput = {
   amountUgx?: string;
   receiptNumber?: string;
   isReinvestment?: boolean;
-  originalInvestmentRef?: string | null;
+  /** Cycle of the matured investment a reinvestment came from. */
+  originalCycleName?: string;
+  /**
+   * How the matured investment was settled. Present when this email is the
+   * partner's only notice of the fulfilment; payoutUgx is empty when the
+   * whole value was reinvested.
+   */
+  settlement?: { returnUgx: string; payoutUgx: string };
+  /** The investment's signed agreement: downloadable, or still generating. */
+  agreement?: "ready" | "pending";
+  /** False when the receipt document is not attached to this email. */
+  receiptAttached?: boolean;
   actionUrl?: string;
 };
 
@@ -203,12 +214,29 @@ function renderInvestmentActivatedEmail(
   const heading = isReinvest
     ? "Your reinvestment is active"
     : "Your investment is active";
+  const origin = receipt?.originalCycleName?.trim();
   const intro = isReinvest
-    ? `Your reinvestment${amount ? ` of ${escapeHtml(amount)}` : ""}${receipt?.originalInvestmentRef ? ` from matured investment ${escapeHtml(receipt.originalInvestmentRef)}` : ""} is now active. The amount was transferred from your matured investment.`
+    ? `Your reinvestment${amount ? ` of ${escapeHtml(amount)}` : ""}${origin ? ` from your matured ${escapeHtml(origin)} investment` : ""} is now active. The amount was transferred from your matured investment.`
     : `Your investment${amount ? ` of ${escapeHtml(amount)}` : ""} is now active.`;
-  const receiptLine = receiptNo
-    ? `Your ${isReinvest ? "Reinvestment" : "Investment"} Receipt <strong>${escapeHtml(receiptNo)}</strong> is attached to this email and available from your investment page.`
-    : `Your ${isReinvest ? "reinvestment" : "investment"} receipt is being prepared and will be available from your investment page.`;
+  const settled = isReinvest ? receipt?.settlement : undefined;
+  const settlement = settled
+    ? `Your matured investment returned ${settled.returnUgx}. ` +
+      (settled.payoutUgx
+        ? `${settled.payoutUgx} was paid out to you${amount ? ` and ${amount} was reinvested` : ""}.`
+        : `The full value${amount ? ` of ${amount}` : ""} was reinvested and nothing was paid out.`)
+    : "";
+  const agreementText =
+    receipt?.agreement === "ready"
+      ? "Your signed agreement can be downloaded from your investment page."
+      : receipt?.agreement === "pending"
+        ? "Your signed agreement is being prepared and will be available from your investment page."
+        : "";
+  const agreementLine = agreementText ? ` ${agreementText}` : "";
+  const receiptLine = receiptNo && receipt?.receiptAttached === false
+    ? `Your ${isReinvest ? "Reinvestment" : "Investment"} Receipt <strong>${escapeHtml(receiptNo)}</strong> is being prepared and will be available from your investment page.${agreementLine}`
+    : receiptNo
+    ? `Your ${isReinvest ? "Reinvestment" : "Investment"} Receipt <strong>${escapeHtml(receiptNo)}</strong> is attached to this email and available from your investment page.${agreementLine}`
+    : `Your ${isReinvest ? "reinvestment" : "investment"} receipt is being prepared and will be available from your investment page.${agreementLine}`;
   const action = actionUrl
     ? `<p style="margin:0 0 28px"><a href="${escapeHtml(actionUrl)}" style="display:inline-block;background:#176b5b;color:#ffffff;text-decoration:none;font-weight:700;padding:14px 22px;border-radius:10px">View investment</a></p>`
     : "";
@@ -222,13 +250,17 @@ function renderInvestmentActivatedEmail(
       : "",
   ].join("");
   return {
-    subject: subjects.investment_activated,
-    html: `<div style="background:#f4f7f6;padding:32px 16px;font-family:'Open Sans',Arial,sans-serif;color:#18332f"><div style="max-width:560px;margin:0 auto;background:#ffffff;border-radius:16px;padding:36px"><p style="margin:0 0 24px;color:#2f766b;font-size:13px;font-weight:700;letter-spacing:.12em">OURMU VENTURES</p><h1 style="margin:0 0 16px;font-size:28px;line-height:1.2;color:#18332f">Hello ${escapeHtml(name)}</h1><p style="margin:0 0 16px;font-size:17px;line-height:1.6">${heading}. ${intro}</p><p style="margin:0 0 24px;font-size:15px;line-height:1.6">${receiptLine}</p>${detailRows ? `<div style="background:#f4f7f6;border-radius:12px;padding:20px 22px;margin:0 0 28px">${detailRows}</div>` : ""}${action}<hr style="border:0;border-top:1px solid #dce7e4;margin:0 0 22px"><p style="margin:0;color:#58706b;font-size:13px;line-height:1.6">Need help? Contact <a href="mailto:community@ourmu.org" style="color:#176b5b">community@ourmu.org</a>. Never forward private links. OURMU will never ask for your NIN or bank details by email.</p></div></div>`,
+    subject: isReinvest
+      ? "Your OURMU reinvestment is active"
+      : subjects.investment_activated,
+    html: `<div style="background:#f4f7f6;padding:32px 16px;font-family:'Open Sans',Arial,sans-serif;color:#18332f"><div style="max-width:560px;margin:0 auto;background:#ffffff;border-radius:16px;padding:36px"><p style="margin:0 0 24px;color:#2f766b;font-size:13px;font-weight:700;letter-spacing:.12em">OURMU VENTURES</p><h1 style="margin:0 0 16px;font-size:28px;line-height:1.2;color:#18332f">Hello ${escapeHtml(name)}</h1><p style="margin:0 0 16px;font-size:17px;line-height:1.6">${heading}. ${intro}</p>${settlement ? `<p style="margin:0 0 16px;font-size:15px;line-height:1.6">${escapeHtml(settlement)}</p>` : ""}<p style="margin:0 0 24px;font-size:15px;line-height:1.6">${receiptLine}</p>${detailRows ? `<div style="background:#f4f7f6;border-radius:12px;padding:20px 22px;margin:0 0 28px">${detailRows}</div>` : ""}${action}<hr style="border:0;border-top:1px solid #dce7e4;margin:0 0 22px"><p style="margin:0;color:#58706b;font-size:13px;line-height:1.6">Need help? Contact <a href="mailto:community@ourmu.org" style="color:#176b5b">community@ourmu.org</a>. Never forward private links. OURMU will never ask for your NIN or bank details by email.</p></div></div>`,
     text:
       `Hello ${name}, ${heading}. ` +
       (receipt?.accountName ? `Investment account: ${receipt.accountName}. ` : "") +
       (fallback.detail ? `${fallback.detail} ` : "") +
+      (settlement ? `${settlement} ` : "") +
       (receiptNo ? `Receipt ${receiptNo}. ` : "") +
+      (agreementText ? `${agreementText} ` : "") +
       (actionUrl ? `View your investment: ${actionUrl}` : ""),
   };
 }

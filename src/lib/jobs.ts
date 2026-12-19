@@ -202,6 +202,14 @@ export function isDeliberateDropCode(
   return DELIBERATE_DROP_CODES.some((code) => code === value);
 }
 
+type ActivationSnapshot = {
+  receiptAttached: boolean;
+  agreement?: "ready" | "pending";
+  originalCycleName?: string;
+  settlement?: { returnUgx: string; payoutUgx: string };
+  replyTo?: string[];
+};
+
 export type SendEmailPayload = {
   template?: EmailTemplate;
   to?: string;
@@ -213,6 +221,12 @@ export type SendEmailPayload = {
   detail?: string;
   accountEmailId?: string;
   receiptId?: string;
+  // The receipt document could not be generated: deliver the activation
+  // email without waiting for it.
+  receiptPending?: boolean;
+  // What the activation email said on its first provider attempt. Retries
+  // reuse it so the same idempotency key always carries the same message.
+  activation?: ActivationSnapshot;
   idempotencyKey?: string;
   routing?: {
     revision: number;
@@ -647,6 +661,19 @@ export async function processDueJobs(
         if (jobError instanceof Error && isDeliberateDropCode(jobError.message))
           result.skipped += 1;
         else result.failed += 1;
+        if (terminal && raw.kind === "generate_receipt_pdf") {
+          try {
+            await queueActivationEmailWithoutReceipt(raw.entity_id);
+            result.recipientJobsCreated += 1;
+          } catch {
+            // The dead receipt job stays visible to administrators; never let
+            // the fallback mask the original failure.
+            console.error("jobs.receipt_fallback_email_failed", {
+              jobId: raw.id,
+            });
+            result.stateErrors += 1;
+          }
+        }
       }
     }
     if (
@@ -738,13 +765,9 @@ async function generateAgreement(investmentId: string) {
     })
     .eq("id", acceptance.id);
   if (updateError) throw new Error("PDF_RECORD_FAILED");
-  const { error: queueError } = await admin.from("jobs").insert({
-    kind: "send_email",
-    entity_type: "investment",
-    entity_id: investment.id,
-    payload: { template: "agreement_ready" },
-  });
-  if (queueError) throw new Error("EMAIL_QUEUE_FAILED");
+  // No separate "agreement is ready" email: the activation email, sent with
+  // the receipt, points to the same investment page where the agreement is
+  // downloaded.
 }
 
 async function fetchReceipt(receiptId: string): Promise<ReceiptRow | null> {
@@ -781,7 +804,10 @@ async function generateReceipt(receiptId: string) {
   await queueActivationEmail(ready);
 }
 
-async function queueActivationEmail(receipt: ReceiptRow) {
+async function queueActivationEmail(
+  receipt: ReceiptRow,
+  options: { receiptPending?: boolean } = {},
+) {
   const admin = jobAdminClient();
   const { error } = await admin.from("jobs").insert({
     kind: "send_email",
@@ -790,9 +816,24 @@ async function queueActivationEmail(receipt: ReceiptRow) {
     payload: {
       template: "investment_activated",
       receiptId: receipt.id,
+      ...(options.receiptPending ? { receiptPending: true } : {}),
     },
   });
   if (error) throw new Error("EMAIL_QUEUE_FAILED");
+}
+
+// The activation email is the partner's only notice of an activation or of a
+// fulfilment that reinvested, and it normally waits for the receipt document.
+// When receipt generation fails for good, send it without the attachment
+// rather than leave the partner with nothing. Recipient deliveries share the
+// receipt's dedupe key, so a later successful regeneration cannot send a
+// second email.
+async function queueActivationEmailWithoutReceipt(receiptId: string) {
+  const receipt = await fetchReceipt(receiptId);
+  if (!receipt) return;
+  await queueActivationEmail(receipt, {
+    receiptPending: !(receipt.pdf_status === "ready" && receipt.pdf_path),
+  });
 }
 
 async function receiptForInvestment(
@@ -914,6 +955,7 @@ export async function deliverJobEmailWithOutcome(
   let activationReceipt:
     import("@/lib/email/template").ActivationReceiptInput | undefined;
   let attachments: { filename: string; content: Buffer }[] | undefined;
+  let activation: ActivationSnapshot | undefined;
   let idempotencyKey = payload.idempotencyKey;
   if (
     job.entity_type === "investment" &&
@@ -946,6 +988,7 @@ export async function deliverJobEmailWithOutcome(
     if (payload.receiptId && !receipt) throw new Error("RECEIPT_NOT_FOUND");
     if (
       payload.receiptId &&
+      !payload.receiptPending &&
       (!receipt || receipt.pdf_status !== "ready" || !receipt.pdf_path)
     )
       throw new Error("RECEIPT_NOT_READY");
@@ -958,10 +1001,16 @@ export async function deliverJobEmailWithOutcome(
         amountUgx: formatUgxExact(receipt.amount_ugx),
         receiptNumber: receipt.receipt_number,
         isReinvestment: receipt.source === "reinvestment",
-        originalInvestmentRef: receipt.original_investment_id,
         actionUrl,
       };
-      if (receipt.pdf_path && receipt.pdf_status === "ready") {
+      activation =
+        payload.activation ??
+        (await activationSnapshot(
+          job.entity_id,
+          receipt,
+          Boolean(receipt.pdf_path && receipt.pdf_status === "ready"),
+        ));
+      if (activation.receiptAttached && receipt.pdf_path) {
         const { data: file, error } = await admin.storage
           .from("receipts")
           .download(receipt.pdf_path);
@@ -1002,10 +1051,18 @@ export async function deliverJobEmailWithOutcome(
           : undefined,
         actionUrl,
       };
+      activation =
+        payload.activation ??
+        (await activationSnapshot(job.entity_id, null, false));
       idempotencyKey =
         payload.idempotencyKey ??
         `job-${job.id}-${payload.accountEmailId ?? to}`;
     }
+  }
+  if (activation && activationReceipt) {
+    const { replyTo: _replyTo, ...shown } = activation;
+    void _replyTo;
+    activationReceipt = { ...activationReceipt, ...shown };
   }
   // Record the first actual provider send attempt (separate from worker
   // claim attempts) before calling the provider, so the idempotency guard
@@ -1016,7 +1073,11 @@ export async function deliverJobEmailWithOutcome(
   let tracking = admin
     .from("jobs")
     .update({
-      payload: { ...job.payload, providerIdempotencyKey: idempotencyKey },
+      payload: {
+        ...job.payload,
+        providerIdempotencyKey: idempotencyKey,
+        ...(activation ? { activation } : {}),
+      },
       send_attempts: (job.send_attempts ?? 0) + 1,
       first_send_attempt_at: job.first_send_attempt_at ?? sendAttemptAt,
     })
@@ -1043,7 +1104,7 @@ export async function deliverJobEmailWithOutcome(
     bcc: payload.bcc?.length ? payload.bcc : undefined,
     replyTo: MATURITY_TEMPLATES.includes(payload.template)
       ? payload.routing?.replyTo
-      : undefined,
+      : activation?.replyTo,
     template: payload.template,
     actionUrl,
     detail,
@@ -1054,6 +1115,72 @@ export async function deliverJobEmailWithOutcome(
     signal: operationScope.getStore(),
   });
   return { messageId, fanOutCount: 0, suppressed: false };
+}
+
+// What the activation email says beyond the receipt itself: whether the
+// receipt is attached, whether a signed agreement is on the investment page,
+// which matured investment a reinvestment came from, and how that maturity was
+// settled. A fulfilment that reinvests sends no separate fulfilment notice, so
+// this email reports the payout and takes the team's reply address. Lookup
+// failures retry rather than send an email missing those facts.
+async function activationSnapshot(
+  investmentId: string,
+  receipt: ReceiptRow | null,
+  receiptAttached: boolean,
+): Promise<ActivationSnapshot> {
+  const admin = jobAdminClient();
+  const snapshot: ActivationSnapshot = { receiptAttached };
+  const { data: agreement, error: agreementError } = await admin
+    .from("investment_agreements")
+    .select("pdf_status,pdf_path")
+    .eq("investment_id", investmentId)
+    .maybeSingle();
+  if (agreementError) throw new Error("AGREEMENT_LOOKUP_FAILED");
+  if (agreement)
+    snapshot.agreement =
+      agreement.pdf_status === "ready" && agreement.pdf_path
+        ? "ready"
+        : "pending";
+  if (receipt?.source !== "reinvestment" || !receipt.original_investment_id)
+    return snapshot;
+  const { data: original, error: originalError } = await admin
+    .from("investments")
+    .select("investment_cycles(name)")
+    .eq("id", receipt.original_investment_id)
+    .maybeSingle();
+  if (originalError) throw new Error("INVESTMENT_LOOKUP_FAILED");
+  const cycle = Array.isArray(original?.investment_cycles)
+    ? original.investment_cycles[0]
+    : original?.investment_cycles;
+  if (cycle?.name) snapshot.originalCycleName = cycle.name;
+  // Offline-authorized reinvestments have no maturity instruction.
+  const { data: instruction, error: instructionError } = await admin
+    .from("maturity_instructions")
+    .select("status,actual_roi_ugx,actual_payout_ugx")
+    .eq("fulfilled_investment_id", receipt.investment_id)
+    .maybeSingle();
+  if (instructionError) throw new Error("INSTRUCTION_LOOKUP_FAILED");
+  if (
+    instruction?.status !== "fulfilled" ||
+    instruction.actual_roi_ugx == null ||
+    instruction.actual_payout_ugx == null
+  )
+    return snapshot;
+  snapshot.settlement = {
+    returnUgx: formatUgxExact(String(instruction.actual_roi_ugx)),
+    payoutUgx:
+      Number(instruction.actual_payout_ugx) > 0
+        ? formatUgxExact(String(instruction.actual_payout_ugx))
+        : "",
+  };
+  const { data: settings, error: settingsError } = await admin
+    .from("maturity_email_settings")
+    .select("enabled,contacts")
+    .maybeSingle();
+  if (settingsError) throw new Error("EMAIL_SETTINGS_LOOKUP_FAILED");
+  if (settings?.enabled && settings.contacts?.length)
+    snapshot.replyTo = settings.contacts;
+  return snapshot;
 }
 
 // Reservation emails explain the manual expiry policy.
@@ -1302,6 +1429,7 @@ export async function fanOutInvestmentEmails(job: JobRow): Promise<number> {
       ...(receipt
         ? {
             receiptId: receipt.id,
+            ...(payload.receiptPending ? { receiptPending: true } : {}),
             idempotencyKey: `receipt-${receipt.id}-${recipient.id}`,
           }
         : { idempotencyKey: `job-${job.id}-${recipient.id}` }),

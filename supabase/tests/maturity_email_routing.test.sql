@@ -74,7 +74,7 @@ declare j uuid; n integer; v_admin_id uuid; v_review_job_id uuid; begin
  if not exists(select 1 from public.audit_events where action='job.maturity_cc_review_resolved') then raise exception 'CC review audit missing'; end if;
 end $$;
 do $$
-declare v_admin uuid; v_investment uuid; v_primary text; v_job uuid; begin
+declare v_admin uuid; v_investment uuid; v_primary text; v_job uuid; v_template text; begin
  select admin_id, investment_id into v_admin, v_investment from maturity_test_ids;
  select p.email into v_primary from public.profiles p
  join maturity_test_ids t on t.investor_id=p.id;
@@ -88,7 +88,7 @@ declare v_admin uuid; v_investment uuid; v_primary text; v_job uuid; begin
  select v_investment,investor_id,'withdraw_all',1300000,0,gen_random_uuid()
  from maturity_test_ids;
  insert into public.jobs(kind,entity_type,entity_id,payload)
- values('send_email','investment',v_investment,'{"template":"maturity_choice_confirmed"}'::jsonb)
+ values('send_email','investment',v_investment,'{"template":"maturity_action_needed"}'::jsonb)
  returning id into v_job;
  perform public.fan_out_maturity_email(v_job,'https://example.test/investments/synthetic');
  if not exists (
@@ -97,6 +97,23 @@ declare v_admin uuid; v_investment uuid; v_primary text; v_job uuid; begin
      and payload->>'to'=v_primary
      and payload->'routing'->'cc'='["other@example.test"]'::jsonb
  ) then raise exception 'CC includes the To address'; end if;
+ -- Confirmations and fulfilment notices go to the partner alone, and replies
+ -- still reach the team.
+ for v_template in select unnest(array['maturity_choice_confirmed','maturity_fulfilled']) loop
+  insert into public.jobs(kind,entity_type,entity_id,payload)
+  values('send_email','investment',v_investment,jsonb_build_object('template',v_template))
+  returning id into v_job;
+  if public.fan_out_maturity_email(v_job,'https://example.test/investments/synthetic')<>3 then
+   raise exception '% was not delivered to every verified address',v_template;
+  end if;
+  if exists (
+    select 1 from public.jobs
+    where payload->>'idempotencyKey' like 'job-'||v_job||'-%'
+      and (payload->'routing'->'cc'<>'[]'::jsonb
+        or payload->'routing'->>'teamCopySelected'<>'false'
+        or payload->'routing'->'replyTo'<>to_jsonb(array[v_primary,'other@example.test']))
+  ) then raise exception '% copied the team or lost its reply address',v_template; end if;
+ end loop;
 end $$;
 select pass('maturity routing authorization, audit and fan-out checks pass');
 select * from finish();
