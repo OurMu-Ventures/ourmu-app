@@ -1,3 +1,4 @@
+import { renderAgreementProjectedRate } from "@/lib/agreements/projected-rate";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requireAdmin } from "@/lib/auth";
@@ -148,7 +149,7 @@ export default async function OfflineReinvestmentsPage({
                 <details>
                   <summary>Read the destination agreement</summary>
                   <pre style={{ whiteSpace: "pre-wrap" }}>
-                    {agreement.template_markdown}
+                    {renderAgreementProjectedRate(agreement.template_markdown, cycle.projected_return_bps)}
                   </pre>
                 </details>
                 <OfflineAuthorizationForm

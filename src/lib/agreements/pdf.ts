@@ -5,6 +5,8 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import fontkit from "@pdf-lib/fontkit";
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
+import { formatBpsPercent } from "@/lib/actual-returns";
+import { renderAgreementProjectedRate } from "@/lib/agreements/projected-rate";
 
 function wrap(text: string, length = 88) {
   const words = text.replace(/[#*_`]/g, "").split(/\s+/);
@@ -28,11 +30,13 @@ export async function buildAgreementPdf(input: {
   investmentAccountLabel?: string | null;
   units: number;
   principalUgx: number;
+  projectedReturnBps: number;
   projectedReturnUgx: number;
   projectedValueUgx: number;
   maturityDate: string;
   acceptedAt: string;
 }) {
+  const projectedRate = formatBpsPercent(input.projectedReturnBps);
   const document = await PDFDocument.create();
   document.registerFontkit(fontkit);
   const regular = await document.embedFont(
@@ -74,7 +78,7 @@ export async function buildAgreementPdf(input: {
   line(`Units: ${input.units}`);
   line(`Principal: UGX ${input.principalUgx.toLocaleString("en-UG")}`);
   line(
-    `Projected return (30%): UGX ${input.projectedReturnUgx.toLocaleString("en-UG")}`,
+    `Projected return (${projectedRate}): UGX ${input.projectedReturnUgx.toLocaleString("en-UG")}`,
   );
   line(
     `Projected value: UGX ${input.projectedValueUgx.toLocaleString("en-UG")}`,
@@ -87,7 +91,7 @@ export async function buildAgreementPdf(input: {
   });
   line(`Accepted electronically: ${acceptedAt}`);
   y -= 12;
-  const personalized = input.template
+  const personalized = renderAgreementProjectedRate(input.template, input.projectedReturnBps)
     .replaceAll("{{MEMBER_NAME}}", input.investorName)
     .replaceAll("{{MEMBER_EMAIL}}", input.investorEmail)
     .replaceAll("{{UNITS}}", String(input.units))

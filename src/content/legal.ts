@@ -26,9 +26,9 @@ The principal guarantee is an obligation of OURMU Ventures Ltd. It is not a bank
 
 ## 5. Projected return
 
-The Project has a projected return of 30% of the activated principal. The projected return is UGX {{PROJECTED_RETURN}}, producing a projected total value of UGX {{PROJECTED_VALUE}}.
+The Project has a projected return of {{PROJECTED_RETURN_RATE}} of the activated principal. The projected return is UGX {{PROJECTED_RETURN}}, producing a projected total value of UGX {{PROJECTED_VALUE}}.
 
-The projected return is an estimate and is not guaranteed. The return actually payable may be lower than 30%, including zero, depending on Project results. A reduction in return does not reduce OURMU's obligation to repay the guaranteed principal.
+The projected return is an estimate and is not guaranteed. The return actually payable may be lower than {{PROJECTED_RETURN_RATE}}, including zero, depending on Project results. A reduction in return does not reduce OURMU's obligation to repay the guaranteed principal.
 
 ## 6. Fixed maturity
 

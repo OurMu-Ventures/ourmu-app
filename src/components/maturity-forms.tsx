@@ -371,7 +371,7 @@ export function MaturityInstructionForm({
                 <Link
                   aria-label={`${resolvedCycle.agreement_title} (opens in a new tab)`}
                   className="agreement-acceptance-link"
-                  href={`/participation-agreements/${resolvedCycle.agreement_version_id}`}
+                  href={`/participation-agreements/${resolvedCycle.agreement_version_id}?cycle=${resolvedCycle.id}`}
                   target="_blank"
                   rel="noreferrer"
                 >

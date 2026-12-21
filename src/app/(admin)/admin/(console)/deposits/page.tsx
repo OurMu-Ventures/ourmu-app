@@ -1,3 +1,4 @@
+import { renderAgreementProjectedRate } from "@/lib/agreements/projected-rate";
 import type { Metadata } from "next";
 import { randomUUID } from "node:crypto";
 import Link from "next/link";
@@ -67,7 +68,7 @@ export default async function AdminDepositsPage({
     const { data: cycles, error: cycleError } = await admin
       .from("investment_cycles")
       .select(
-        "id,name,status,opens_at,closes_at,maturity_date,capacity_ugx,agreement_versions(id,version,title,template_markdown,content_hash,is_legally_approved,published_at)",
+        "id,name,status,opens_at,closes_at,maturity_date,capacity_ugx,projected_return_bps,agreement_versions(id,version,title,template_markdown,content_hash,is_legally_approved,published_at)",
       )
       .eq("record_origin", "portal")
       .lt("opens_at", nextDay)
@@ -158,7 +159,7 @@ export default async function AdminDepositsPage({
               </p>
               <details>
                 <summary>Read the cycle agreement</summary>
-                <pre style={{ whiteSpace: "pre-wrap" }}>{agreement.template_markdown}</pre>
+                <pre style={{ whiteSpace: "pre-wrap" }}>{renderAgreementProjectedRate(agreement.template_markdown, cycle.projected_return_bps)}</pre>
               </details>
               <DepositAllocationForm
                 // One request ID per rendered form makes retries idempotent.

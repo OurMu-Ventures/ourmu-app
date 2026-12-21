@@ -47,7 +47,7 @@ test("versioned legal content and compliance gates are visible", async ({
     await expect(page.getByText(/compliance notice/i)).toHaveCount(0);
   }
   await page.goto("/risk-disclosure");
-  await expect(page.getByText(/30% return is a projection/i)).toBeVisible();
+  await expect(page.getByText(/projected return shown for each cycle is an estimate/i)).toBeVisible();
   await expect(page.getByText(/contractually guarantees/i)).toBeVisible();
   await page.goto("/privacy");
   await expect(

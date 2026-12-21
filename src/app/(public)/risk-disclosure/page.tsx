@@ -11,8 +11,8 @@ export default function RiskPage() {
       <h1>Investment risk disclosure</h1>
       <h2>Projected return</h2>
       <p>
-        The displayed 30% return is a projection, not a guarantee. Actual return
-        may be below 30%, including zero. Past Project performance does not
+        The projected return shown for each cycle is an estimate. Actual return
+        may be lower, including zero. Past Project performance does not
         guarantee future performance.
       </p>
       <h2>Principal guarantee and counterparty risk</h2>

@@ -120,7 +120,8 @@ export default async function CyclesPage() {
                   {item.capacity_ugx === null
                     ? "Historical capacity not recorded"
                     : `${ugx(item.capacity_ugx)} · ${units(item.capacity_units ?? 0)} units`}{" "}
-                  · {enumLabel(item.status)}
+                  · {formatBpsPercent(item.projected_return_bps)} projected
+                  {" · "}{enumLabel(item.status)}
                 </p>
               </div>
               {next && (
