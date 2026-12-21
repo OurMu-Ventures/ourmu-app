@@ -85,12 +85,14 @@ describe("UGX amount fields", () => {
           closes_at: "2027-04-30T00:00:00+03:00",
           maturity_date: "2027-09-30",
           capacity_ugx: "500000000.00",
+          projected_return_bps: 2500,
         }}
       />,
     );
     const capacity = screen.getByLabelText("Capacity (UGX)");
     expect(capacity).toHaveValue("500,000,000.00");
     expect(submitted(capacity, "capacityUgx")).toBe("500000000.00");
+    expect(screen.getByLabelText("Projected return")).toHaveValue("2500");
   });
 
   it("groups bank deposit amounts and submits them without commas", () => {

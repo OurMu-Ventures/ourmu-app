@@ -22,6 +22,7 @@ const cycleSchema = z
     opensAt: z.iso.date(),
     closesAt: z.iso.date(),
     maturityDate: z.iso.date(),
+    projectedReturnBps: z.enum(["2500", "3000"]).transform(Number),
     capacityUgx: z
       .string()
       .trim()
@@ -78,12 +79,18 @@ function cycleValidationMessage(error: z.ZodError) {
   return "Check the cycle details and try again.";
 }
 
-async function latestAgreementId(admin: ReturnType<typeof createAdminClient>) {
-  const { data, error } = await admin
+async function latestAgreementId(
+  admin: ReturnType<typeof createAdminClient>,
+  projectedReturnBps: number,
+) {
+  const query = admin
     .from("agreement_versions")
     .select("id,template_markdown")
     .eq("is_legally_approved", true)
-    .not("published_at", "is", null)
+    .not("published_at", "is", null);
+  if (projectedReturnBps === 2500)
+    query.like("template_markdown", "%{{PROJECTED\\_RETURN\\_RATE}}%");
+  const { data, error } = await query
     .order("published_at", { ascending: false })
     .order("created_at", { ascending: false })
     .limit(1)
@@ -104,6 +111,7 @@ export async function createCycle(
     closesAt: formData.get("closesAt"),
     maturityDate: formData.get("maturityDate"),
     capacityUgx: formData.get("capacityUgx"),
+    projectedReturnBps: formData.get("projectedReturnBps") ?? "3000",
   });
   if (!parsed.success)
     return {
@@ -111,11 +119,16 @@ export async function createCycle(
       message: cycleValidationMessage(parsed.error),
     };
   const admin = createAdminClient();
-  const agreementVersionId = await latestAgreementId(admin);
+  const agreementVersionId = await latestAgreementId(
+    admin,
+    parsed.data.projectedReturnBps,
+  );
   if (!agreementVersionId)
     return {
       ok: false,
-      message: "Publish an approved agreement before creating a cycle.",
+      message: parsed.data.projectedReturnBps === 2500
+        ? "Publish an approved agreement with the projected return rate field before creating a 25% cycle."
+        : "Publish an approved agreement before creating a cycle.",
     };
   const { data, error } = await admin
     .from("investment_cycles")
@@ -125,6 +138,7 @@ export async function createCycle(
       closes_at: parsed.data.closesAt,
       maturity_date: parsed.data.maturityDate,
       capacity_ugx: Number(parsed.data.capacityUgx),
+      projected_return_bps: parsed.data.projectedReturnBps,
       agreement_version_id: agreementVersionId,
       created_by: adminProfile.id,
     })
@@ -154,6 +168,7 @@ export async function updateCycle(
     closesAt: formData.get("closesAt"),
     maturityDate: formData.get("maturityDate"),
     capacityUgx: formData.get("capacityUgx"),
+    projectedReturnBps: formData.get("projectedReturnBps") ?? "3000",
   });
   if (!cycleId.success) return { ok: false, message: "Cycle not found." };
   if (!parsed.success)
@@ -162,11 +177,16 @@ export async function updateCycle(
       message: cycleValidationMessage(parsed.error),
     };
   const admin = createAdminClient();
-  const agreementVersionId = await latestAgreementId(admin);
+  const agreementVersionId = await latestAgreementId(
+    admin,
+    parsed.data.projectedReturnBps,
+  );
   if (!agreementVersionId)
     return {
       ok: false,
-      message: "Publish an approved agreement before editing a cycle.",
+      message: parsed.data.projectedReturnBps === 2500
+        ? "Publish an approved agreement with the projected return rate field before setting a 25% rate."
+        : "Publish an approved agreement before editing a cycle.",
     };
   const { data, error } = await admin
     .from("investment_cycles")
@@ -176,6 +196,7 @@ export async function updateCycle(
       closes_at: parsed.data.closesAt,
       maturity_date: parsed.data.maturityDate,
       capacity_ugx: Number(parsed.data.capacityUgx),
+      projected_return_bps: parsed.data.projectedReturnBps,
       agreement_version_id: agreementVersionId,
     })
     .eq("id", cycleId.data)

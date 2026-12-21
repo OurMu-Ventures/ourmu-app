@@ -504,7 +504,7 @@ export function InvestmentRequestForm({
           <Link
             aria-label={`${agreementTitle} (opens in a new tab)`}
             className="agreement-acceptance-link"
-            href={`/participation-agreements/${agreementId}`}
+            href={`/participation-agreements/${agreementId}?cycle=${cycleId}`}
             target="_blank"
             rel="noreferrer"
           >
@@ -746,6 +746,13 @@ export function CycleForm() {
       </label>
       <div className="form-grid">
         <label>
+          Projected return
+          <select name="projectedReturnBps" defaultValue={"3000"}>
+            <option value="2500">25%</option>
+            <option value="3000">30%</option>
+          </select>
+        </label>
+        <label>
           Opens on (Kampala)
           <input name="opensAt" type="date" required />
         </label>
@@ -788,6 +795,7 @@ export function CycleEditForm({
     closes_at: string;
     maturity_date: string;
     capacity_ugx: number | string | null;
+    projected_return_bps: number;
   };
 }) {
   const [state, action] = useActionState(updateCycle, initialActionState);
@@ -809,6 +817,13 @@ export function CycleEditForm({
         <input name="name" defaultValue={cycle.name} required />
       </label>
       <div className="form-grid">
+        <label>
+          Projected return
+          <select name="projectedReturnBps" defaultValue={String(cycle.projected_return_bps)}>
+            <option value="2500">25%</option>
+            <option value="3000">30%</option>
+          </select>
+        </label>
         <label>
           Opens on (Kampala)
           <input

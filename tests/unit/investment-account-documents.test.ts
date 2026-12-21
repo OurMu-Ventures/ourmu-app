@@ -1,4 +1,5 @@
 import { mkdir, writeFile } from "node:fs/promises";
+import { PDFPage } from "pdf-lib";
 import { describe, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
 import { buildAgreementPdf } from "@/lib/agreements/pdf";
@@ -19,19 +20,28 @@ describe("readable investment account evidence", () => {
       "Education Épargne " + "W".repeat(60),
       accountId,
     );
+    const drawText = vi.spyOn(PDFPage.prototype, "drawText");
     const agreement = await buildAgreementPdf({
       title: "Investment Agreement",
-      template: "Approved synthetic agreement text.",
+      template: "The agreed projected rate is {{PROJECTED_RETURN_RATE}}.",
       investorName: "Test Partner",
       investorEmail: "partner@test.local",
       investmentAccountLabel: label,
       units: 2,
       principalUgx: 250000,
-      projectedReturnUgx: 75000,
-      projectedValueUgx: 325000,
+      projectedReturnBps: 2500,
+      projectedReturnUgx: 62500,
+      projectedValueUgx: 312500,
       maturityDate: "2027-05-31",
       acceptedAt: "2026-11-13T12:00:00Z",
     });
+    try {
+      const lines = drawText.mock.calls.map(([line]) => line);
+      expect(lines).toContain("Projected return (25%): UGX 62,500");
+      expect(lines).toContain("The agreed projected rate is 25%.");
+    } finally {
+      drawText.mockRestore();
+    }
     const receipt = await buildReceiptPdf({
       title: "Investment Receipt",
       receiptNumber: "TEST-2026-000001",

@@ -701,7 +701,7 @@ async function generateAgreement(investmentId: string) {
   const { data: investment } = await admin
     .from("investments")
     .select(
-      "id,units,principal_ugx,projected_return_ugx,projected_value_ugx,maturity_date,investor_id,account_id",
+      "id,units,principal_ugx,projected_return_bps,projected_return_ugx,projected_value_ugx,maturity_date,investor_id,account_id",
     )
     .eq("id", investmentId)
     .single();
@@ -741,6 +741,7 @@ async function generateAgreement(investmentId: string) {
         : null,
     units: Number(investment.units),
     principalUgx: Number(investment.principal_ugx),
+    projectedReturnBps: investment.projected_return_bps,
     projectedReturnUgx: Number(investment.projected_return_ugx),
     projectedValueUgx: Number(investment.projected_value_ugx),
     maturityDate: investment.maturity_date,

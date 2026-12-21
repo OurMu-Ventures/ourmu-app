@@ -196,3 +196,28 @@ Health fails with `MAINTENANCE_STALE` when maintenance has not completed for 32 
 ### pg_cron privileges
 
 Never run `grant ... on schema cron to postgres` or `grant ... on all tables in schema cron to postgres`, although Supabase's cron guide suggests them. Supabase already grants `postgres` what the dispatcher needs, and such a self-grant makes every later `create extension ... pg_cron` fail with `dependent privileges exist`. If that happens, run `revoke all on all tables in schema cron from postgres; revoke usage on schema cron from postgres;` as `postgres`, which removes only those self-grants, then retry the create from a new database connection. `docs/queue-worker.md` explains why.
+
+## Changing a projected cycle return
+
+The cycle's projected rate is independent of its actual return at maturity.
+Drafts support 25% and 30%, with 30% the default for new cycles. Before using
+25%, publish a new version of the agreement approved for the current
+`{{PROJECTED_RETURN_RATE}}` field under **Admin → Cycles → Publish agreement**.
+The template editor supplies the new wording. Previously published versions
+and accepted agreements are immutable.
+
+To correct an already-open, unused cycle, first deploy the application that
+renders the rate field and apply the projected cycle returns migration. After
+publishing the approved template, have an authorized database operator update
+`projected_return_bps` and `agreement_version_id` together in one audited
+transaction. Match the cycle ID, its expected old rate and the newly approved
+agreement version. Record the previous and new rates and agreement IDs in the
+`cycle.updated` audit event. The database rejects a rate change once a placement
+or reinvestment instruction targets that cycle. A fresh agreement version
+invalidates reservation forms opened under the previous terms.
+
+For the January 2027 correction, the expected old rate is 3000 basis points
+and the requested rate is 2500. Verify the cycle and its agreement preview in
+the portal after saving, including the projected rate and the posted agreement
+version. Existing investment agreements use each placement's stored rate
+when rendered to PDF.
