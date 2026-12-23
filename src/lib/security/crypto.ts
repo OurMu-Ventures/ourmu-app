@@ -91,6 +91,19 @@ export function fingerprintRequestValue(
     .digest();
 }
 
+// Keyed fingerprints for the agent (MCP) layer: the hash that binds a
+// per-action code to the exact tool input, and the hash of the code itself.
+// Unlike request values these are hashed exactly as given. Returns the 64
+// lower-case hex characters the agent tables store.
+export function fingerprintAgentValue(
+  context: "agent-input" | "agent-code",
+  value: string,
+) {
+  return createHmac("sha256", derive(`${context}-fingerprint`))
+    .update(value)
+    .digest("hex");
+}
+
 export function newInviteToken() {
   const token = randomBytes(32).toString("base64url");
   return { token, hash: fingerprintRequestValue("invite", token) };

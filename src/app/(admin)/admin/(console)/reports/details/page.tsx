@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { loadReportData } from "@/lib/admin-report";
 import { requireAdmin } from "@/lib/auth";
 import { count, date, percent, ugx } from "@/lib/format";
 import { isReportView, REPORT_VIEWS, reportTable } from "@/lib/report-metrics";
-import { reportPeriod, reportSince } from "@/lib/report-period";
+import { loadReportFor } from "@/lib/queries/reports";
+import { reportPeriod } from "@/lib/report-period";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export async function generateMetadata({
@@ -31,7 +31,7 @@ export default async function ReportDetailsPage({
   const view = query.view;
   const range = `from=${period.from}&to=${period.to}`;
   const table = reportTable(
-    await loadReportData(createAdminClient(), reportSince(period)),
+    await loadReportFor(createAdminClient(), period),
     view,
     period.from,
     period.to,

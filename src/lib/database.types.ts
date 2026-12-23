@@ -255,6 +255,286 @@ export type Database = {
         }
         Relationships: []
       }
+      mcp_confirmation_failures: {
+        Row: {
+          confirmation_id: string
+          failed_at: string
+          id: number
+          user_id: string
+        }
+        Insert: {
+          confirmation_id: string
+          failed_at?: string
+          id?: never
+          user_id: string
+        }
+        Update: {
+          confirmation_id?: string
+          failed_at?: string
+          id?: never
+          user_id?: string
+        }
+        Relationships: []
+      }
+      mcp_confirmations: {
+        Row: {
+          attempts: number
+          client_id: string
+          code_hash: string
+          created_at: string
+          created_request_id: string
+          email_counted: boolean
+          expires_at: string
+          id: string
+          input_hash: string
+          invalidated_at: string | null
+          invalidated_reason: string | null
+          method: string
+          summary: string
+          tool: string
+          used_at: string | null
+          used_request_id: string | null
+          user_id: string
+        }
+        Insert: {
+          attempts?: number
+          client_id: string
+          code_hash: string
+          created_at?: string
+          created_request_id: string
+          email_counted?: boolean
+          expires_at: string
+          id: string
+          input_hash: string
+          invalidated_at?: string | null
+          invalidated_reason?: string | null
+          method?: string
+          summary: string
+          tool: string
+          used_at?: string | null
+          used_request_id?: string | null
+          user_id: string
+        }
+        Update: {
+          attempts?: number
+          client_id?: string
+          code_hash?: string
+          created_at?: string
+          created_request_id?: string
+          email_counted?: boolean
+          expires_at?: string
+          id?: string
+          input_hash?: string
+          invalidated_at?: string | null
+          invalidated_reason?: string | null
+          method?: string
+          summary?: string
+          tool?: string
+          used_at?: string | null
+          used_request_id?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
+      mcp_grants: {
+        Row: {
+          approved_at: string
+          client_id: string
+          client_name: string
+          created_at: string
+          id: string
+          last_refusal_code: string | null
+          last_refused_at: string | null
+          last_used_at: string | null
+          mfa_verified_at: string | null
+          redirect_host: string | null
+          redirect_uri: string | null
+          refusals: number
+          revoke_reason: string | null
+          revoked_at: string | null
+          revoked_by: string | null
+          sessions_from: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          approved_at?: string
+          client_id: string
+          client_name: string
+          created_at?: string
+          id?: string
+          last_refusal_code?: string | null
+          last_refused_at?: string | null
+          last_used_at?: string | null
+          mfa_verified_at?: string | null
+          redirect_host?: string | null
+          redirect_uri?: string | null
+          refusals?: number
+          revoke_reason?: string | null
+          revoked_at?: string | null
+          revoked_by?: string | null
+          sessions_from?: string
+          user_id: string
+        }
+        Update: {
+          approved_at?: string
+          client_id?: string
+          client_name?: string
+          created_at?: string
+          id?: string
+          last_refusal_code?: string | null
+          last_refused_at?: string | null
+          last_used_at?: string | null
+          mfa_verified_at?: string | null
+          redirect_host?: string | null
+          redirect_uri?: string | null
+          refusals?: number
+          revoke_reason?: string | null
+          revoked_at?: string | null
+          revoked_by?: string | null
+          sessions_from?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      mcp_oauth_approvals: {
+        Row: {
+          authorization_id: string
+          client_id: string
+          expires_at: string
+          grant_epoch: string
+          redirect_uri: string
+          resource: string
+          user_id: string
+        }
+        Insert: {
+          authorization_id: string
+          client_id: string
+          expires_at: string
+          grant_epoch: string
+          redirect_uri: string
+          resource: string
+          user_id: string
+        }
+        Update: {
+          authorization_id?: string
+          client_id?: string
+          expires_at?: string
+          grant_epoch?: string
+          redirect_uri?: string
+          resource?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      mcp_oauth_sessions: {
+        Row: {
+          authorization_id: string | null
+          client_id: string
+          exchange_xid: unknown
+          grant_epoch: string | null
+          resource: string | null
+          session_id: string
+          user_id: string
+        }
+        Insert: {
+          authorization_id?: string | null
+          client_id: string
+          exchange_xid: unknown
+          grant_epoch?: string | null
+          resource?: string | null
+          session_id: string
+          user_id: string
+        }
+        Update: {
+          authorization_id?: string | null
+          client_id?: string
+          exchange_xid?: unknown
+          grant_epoch?: string | null
+          resource?: string | null
+          session_id?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      mcp_settings: {
+        Row: {
+          enabled: boolean
+          id: boolean
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          enabled?: boolean
+          id?: boolean
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          enabled?: boolean
+          id?: boolean
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: []
+      }
+      mcp_tool_calls: {
+        Row: {
+          client_id: string
+          created_at: string
+          direct_emails: number
+          error_code: string | null
+          finished_at: string | null
+          id: string
+          idempotency_key: string | null
+          input_hash: string | null
+          kind: string
+          linked_request_ids: string[]
+          outcome: string
+          request_id: string
+          result_ref: Json | null
+          retryable: boolean
+          tool: string
+          user_id: string
+        }
+        Insert: {
+          client_id: string
+          created_at?: string
+          direct_emails?: number
+          error_code?: string | null
+          finished_at?: string | null
+          id?: string
+          idempotency_key?: string | null
+          input_hash?: string | null
+          kind: string
+          linked_request_ids?: string[]
+          outcome?: string
+          request_id: string
+          result_ref?: Json | null
+          retryable?: boolean
+          tool: string
+          user_id: string
+        }
+        Update: {
+          client_id?: string
+          created_at?: string
+          direct_emails?: number
+          error_code?: string | null
+          finished_at?: string | null
+          id?: string
+          idempotency_key?: string | null
+          input_hash?: string | null
+          kind?: string
+          linked_request_ids?: string[]
+          outcome?: string
+          request_id?: string
+          result_ref?: Json | null
+          retryable?: boolean
+          tool?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       queued_email_reservations: {
         Row: {
           daily_reserved_at: string
@@ -327,6 +607,40 @@ export type Database = {
         Returns: boolean
       }
       kampala_date: { Args: { p_at?: string }; Returns: string }
+      mcp_confirmation_lock_seconds: {
+        Args: {
+          p_now: string
+          p_per_day: number
+          p_per_hour: number
+          p_user_id: string
+        }
+        Returns: number
+      }
+      mcp_end_client_sessions: {
+        Args: { p_client_id: string; p_user_id: string }
+        Returns: number
+      }
+      mcp_limit: { Args: { p_key: string; p_limits: Json }; Returns: number }
+      mcp_session_is_bound: {
+        Args: {
+          p_client_id: string
+          p_grant_epoch: string
+          p_resource: string
+          p_session_id: string
+          p_user_id: string
+        }
+        Returns: boolean
+      }
+      mcp_refuse: {
+        Args: {
+          p_client_id: string
+          p_code: string
+          p_now: string
+          p_retry_after: number
+          p_user_id: string
+        }
+        Returns: Json
+      }
       resolve_portal_cycle: { Args: { p_at: string }; Returns: string }
     }
     Enums: {
@@ -2488,6 +2802,21 @@ export type Database = {
       }
     }
     Functions: {
+      activate_bank_instructions: {
+        Args: {
+          p_account_name: string
+          p_account_number: string
+          p_admin_id: string
+          p_bank_name: string
+          p_branch: string | null
+          p_expected?: Json
+          p_instructions: string
+          p_metadata?: Json
+          p_request_id: string
+          p_swift_code: string | null
+        }
+        Returns: string
+      }
       allocate_bank_deposit: {
         Args: {
           p_admin_aal2: boolean
@@ -2765,6 +3094,193 @@ export type Database = {
         Args: { p_maturity_date: string }
         Returns: string
       }
+      mcp_authorization_client: {
+        Args: { p_authorization_id: string; p_user_id: string }
+        Returns: Json
+      }
+      mcp_begin_tool_call: {
+        Args: {
+          p_client_id: string
+          p_direct_emails: number
+          p_idempotency_key: string
+          p_input_hash: string
+          p_kind: string
+          p_limits: Json
+          p_request_id: string
+          p_session_id: string
+          p_tool: string
+          p_user_id: string
+        }
+        Returns: Json
+      }
+      mcp_calls_for_requests: {
+        Args: { p_request_ids: string[] }
+        Returns: {
+          call_id: string
+          client_id: string
+          client_name: string
+          created_at: string
+          request_id: string
+          tool: string
+          user_id: string
+        }[]
+      }
+      mcp_consume_confirmation: {
+        Args: {
+          p_client_id: string
+          p_code_hash: string
+          p_confirmation_id: string
+          p_input_hash: string
+          p_limits: Json
+          p_request_id: string
+          p_tool: string
+          p_user_id: string
+        }
+        Returns: Json
+      }
+      mcp_create_confirmation: {
+        Args: {
+          p_client_id: string
+          p_code_hash: string
+          p_confirmation_id: string
+          p_input_hash: string
+          p_limits: Json
+          p_request_id: string
+          p_summary: string
+          p_tool: string
+          p_user_id: string
+        }
+        Returns: Json
+      }
+      mcp_discard_confirmation: {
+        Args: {
+          p_confirmation_id: string
+          p_refund_email?: boolean
+          p_user_id: string
+        }
+        Returns: boolean
+      }
+      mcp_finish_tool_call: {
+        Args: {
+          p_call_id: string
+          p_emails_sent?: number
+          p_error_code?: string
+          p_linked_request_ids?: string[]
+          p_outcome: string
+          p_result_ref?: Json
+          p_retryable?: boolean
+          p_user_id: string
+        }
+        Returns: boolean
+      }
+      mcp_get_settings: { Args: Record<PropertyKey, never>; Returns: Json }
+      mcp_list_grants: {
+        Args: { p_include_revoked?: boolean; p_user_id?: string }
+        Returns: {
+          approved_at: string
+          calls_last_hour: number
+          client_id: string
+          client_name: string
+          grant_id: string
+          last_refusal_code: string
+          last_refused_at: string
+          last_used_at: string
+          mfa_verified_at: string
+          redirect_host: string
+          refusals: number
+          revoke_reason: string
+          revoked_at: string
+          user_id: string
+          user_name: string
+          user_role: string
+          writes_last_hour: number
+        }[]
+      }
+      mcp_prune: { Args: { p_retention_days?: number }; Returns: Json }
+      mcp_recent_calls: {
+        Args: { p_before?: string; p_limit?: number; p_user_id?: string }
+        Returns: {
+          call_id: string
+          client_id: string
+          client_name: string
+          created_at: string
+          direct_emails: number
+          error_code: string
+          finished_at: string
+          kind: string
+          linked_request_ids: string[]
+          outcome: string
+          request_id: string
+          tool: string
+          user_id: string
+          user_name: string
+        }[]
+      }
+      mcp_record_oauth_approval: {
+        Args: {
+          p_admin_grant_max_age_days: number
+          p_authorization_id: string
+          p_client_id: string
+          p_client_name: string
+          p_explicit: boolean
+          p_mfa_verified: boolean
+          p_redirect_host: string
+          p_redirect_uri: string
+          p_request_id: string
+          p_resource: string
+          p_user_id: string
+        }
+        Returns: boolean
+      }
+      mcp_release_confirmation: {
+        Args: {
+          p_confirmation_id: string
+          p_request_id: string
+          p_user_id: string
+        }
+        Returns: boolean
+      }
+      mcp_resolve_grant: {
+        Args: {
+          p_admin_grant_max_age_days: number
+          p_client_id: string
+          p_resource?: string
+          p_session_id?: string
+          p_user_id: string
+        }
+        Returns: Json
+      }
+      mcp_revoke_grants: {
+        Args: {
+          p_actor_id: string
+          p_admin_aal2: boolean
+          p_client_id: string
+          p_reason: string
+          p_request_id: string
+          p_user_id: string
+        }
+        Returns: number
+      }
+      mcp_set_settings: {
+        Args: {
+          p_admin_aal2: boolean
+          p_admin_id: string
+          p_enabled: boolean
+          p_request_id: string
+        }
+        Returns: Json
+      }
+      mcp_upsert_grant: {
+        Args: {
+          p_client_id: string
+          p_client_name: string
+          p_mfa_verified: boolean
+          p_redirect_host: string
+          p_request_id: string
+          p_user_id: string
+        }
+        Returns: Json
+      }
       newsletter_reading_report: { Args: { p_slugs: string[] }; Returns: Json }
       preview_cycle_actual_return: {
         Args: {
@@ -2884,6 +3400,28 @@ export type Database = {
       }
       stage_partner_import: {
         Args: { p_admin_id: string; p_manifest: Json; p_request_id: string }
+        Returns: string
+      }
+      submit_confirmed_maturity_instruction: {
+        Args: {
+          p_agreement_accepted: boolean
+          p_choice: Database["public"]["Enums"]["maturity_choice"]
+          p_custom_split?: boolean
+          p_destination_confirmed: boolean
+          p_expected_actual_return_bps?: number
+          p_expected_agreement_version_id?: string
+          p_expected_amount_basis?: string
+          p_expected_instruction: Json
+          p_investment_id: string
+          p_investor_id: string
+          p_ip_fingerprint: string
+          p_new_destination?: Json
+          p_payout_destination_id: string
+          p_request_id: string
+          p_requested_withdrawal_ugx?: number
+          p_target_cycle_id: string
+          p_user_agent: string
+        }
         Returns: string
       }
       submit_maturity_instruction: {

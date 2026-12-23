@@ -4,7 +4,12 @@ import Link from "next/link";
 import { requireAdmin } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { date, enumLabel, ugx } from "@/lib/format";
-import { cycleActualReturnUgx } from "@/lib/actual-returns";
+import {
+  listOfflineAuthorizations,
+  listOfflineCandidates,
+  listOpenPortalCycles,
+  offlineReinvestmentTerms,
+} from "@/lib/queries/offline-reinvestment";
 import {
   OfflineAuthorizationForm,
   OfflineCompletionForm,
@@ -31,56 +36,19 @@ export default async function OfflineReinvestmentsPage({
     { data: candidates, error: candidateError },
     { data: cycles, error: cycleError },
   ] = await Promise.all([
-    admin
-      .from("offline_reinvestment_authorizations")
-      .select(
-        "*,legacy_partner_identities(canonical_name),investment_cycles(name),agreement_versions(version),profiles!offline_reinvestment_authorizations_recorded_by_fkey(legal_name)",
-      )
-      .order("recorded_at", { ascending: false })
-      .range((page - 1) * 25, page * 25 - 1),
-    admin
-      .from("investments")
-      .select(
-        "id,principal_ugx,maturity_date,legacy_partner_identities(canonical_name),investment_cycles(name,actual_return_bps)",
-      )
-      .eq("status", "matured")
-      .is("investor_id", null)
-      .neq("payout_basis", "reported_paid")
-      .is("administratively_archived_at", null)
-      .order("maturity_date")
-      .limit(250),
-    admin
-      .from("investment_cycles")
-      .select(
-        "id,name,opens_at,closes_at,maturity_date,projected_return_bps,agreement_versions(id,version,title,template_markdown,content_hash,is_legally_approved,published_at)",
-      )
-      .eq("status", "open")
-      .eq("record_origin", "portal"),
+    listOfflineAuthorizations(admin, (page - 1) * 25, page * 25 - 1),
+    listOfflineCandidates(admin),
+    listOpenPortalCycles(admin),
   ]);
   if (error || candidateError || cycleError)
     throw new Error(
       "Unable to load offline reinvestments. Apply the offline authorization migration before using this page.",
     );
   const selected = candidates?.find((item) => item.id === params.investment);
-  const cycle = cycles?.[0];
-  const agreement = cycle?.agreement_versions;
-  const sourceCycle = selected?.investment_cycles;
-  const amount =
-    selected && sourceCycle?.actual_return_bps != null
-      ? (
-          Number(selected.principal_ugx) +
-          cycleActualReturnUgx(
-            selected.principal_ugx,
-            sourceCycle.actual_return_bps,
-          )
-        ).toFixed(2)
-      : null;
-  // eslint-disable-next-line react-hooks/purity -- enrollment checked on the authenticated server render
-  const now = Date.now();
-  const enrollmentOpen =
-    cycle &&
-    now >= Date.parse(cycle.opens_at) &&
-    now < Date.parse(cycle.closes_at);
+  const { cycle, agreement, amount, enrollmentOpen } = offlineReinvestmentTerms(
+    selected,
+    cycles,
+  );
   return (
     <>
       <p className="back-link">
@@ -133,7 +101,8 @@ export default async function OfflineReinvestmentsPage({
                 ? ugx(Number(amount))
                 : "unavailable until the source actual return is recorded"}
             </p>
-            {enrollmentOpen &&
+            {cycle &&
+            enrollmentOpen &&
             agreement?.is_legally_approved &&
             agreement.published_at &&
             amount ? (

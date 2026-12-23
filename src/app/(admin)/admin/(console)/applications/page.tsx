@@ -6,6 +6,10 @@ import {
   applicationPage,
   applicationView,
 } from "@/lib/application-views";
+import {
+  applicationListQuery,
+  pendingApplicationsCount,
+} from "@/lib/queries/applications";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const metadata: Metadata = { title: "Applications" };
@@ -20,36 +24,15 @@ export default async function ApplicationsPage({
   const tab = applicationView(params?.tab);
   const requestedPage = applicationPage(params?.page);
   const admin = createAdminClient();
-  const pendingQuery = admin
-    .from("investor_applications")
-    .select("id", { count: "exact", head: true })
-    .eq("status", "submitted");
+  const pendingQuery = pendingApplicationsCount(admin);
   function listQuery(page: number) {
     const start = (page - 1) * APPLICATION_PAGE_SIZE;
-    if (tab === "invitations") {
-      return admin
-        .from("application_invitations")
-        .select("id,invited_email,created_at,expires_at,used_at,revoked_at", {
-          count: "exact",
-        })
-        .order("created_at", { ascending: false })
-        .order("id")
-        .range(start, start + APPLICATION_PAGE_SIZE - 1);
-    }
-    let query = admin
-      .from("investor_applications")
-      .select(
-        "id,legal_name,email,phone,date_of_birth,address,district,country,created_at,reviewed_at,status",
-        { count: "exact" },
-      );
-    query =
-      tab === "review"
-        ? query.eq("status", "submitted")
-        : query.in("status", ["approved", "rejected", "abandoned"]);
-    return query
-      .order("created_at", { ascending: tab === "review" })
-      .order("id")
-      .range(start, start + APPLICATION_PAGE_SIZE - 1);
+    return applicationListQuery(
+      admin,
+      tab,
+      start,
+      start + APPLICATION_PAGE_SIZE - 1,
+    );
   }
   const [pending, initial] = await Promise.all([
     pendingQuery,

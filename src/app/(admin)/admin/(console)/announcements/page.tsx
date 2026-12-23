@@ -3,8 +3,8 @@ import Link from "next/link";
 
 import { PartnerPortalCampaignControls } from "@/components/PartnerPortalCampaignControls";
 import { requireAdmin } from "@/lib/auth";
-import { getPartnerPortalWelcomeAudience, PARTNER_PORTAL_CAMPAIGN_KEY } from "@/lib/email-campaign";
 import { dateTime } from "@/lib/format";
+import { getWelcomeCampaignStatus } from "@/lib/queries/announcements";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";
@@ -13,38 +13,8 @@ export const metadata: Metadata = { title: "Announcements" };
 
 export default async function AnnouncementsPage() {
   await requireAdmin();
-  const admin = createAdminClient();
-  const [audience, { data: campaign },] = await Promise.all([
-    getPartnerPortalWelcomeAudience(),
-    admin
-      .from("email_campaigns")
-      .select("*")
-      .eq("campaign_key", PARTNER_PORTAL_CAMPAIGN_KEY)
-      .maybeSingle(),
-  ]);
-
-  const { data: jobs } = campaign
-    ? await admin
-        .from("jobs")
-        .select("status")
-        .eq("entity_type", "email_campaign")
-        .eq("entity_id", campaign.id)
-        .limit(500)
-    : { data: [] };
-  const statuses = (jobs ?? []).reduce(
-    (counts, job) => {
-      counts[job.status] = (counts[job.status] ?? 0) + 1;
-      return counts;
-    },
-    {} as Record<string, number>,
-  );
-  const complete =
-    campaign?.status === "released" &&
-    (statuses.succeeded ?? 0) === campaign.recipient_count &&
-    (statuses.pending ?? 0) === 0 &&
-    (statuses.running ?? 0) === 0 &&
-    (statuses.failed ?? 0) === 0 &&
-    (statuses.dead ?? 0) === 0;
+  const { audience, campaign, statuses, complete } =
+    await getWelcomeCampaignStatus(createAdminClient());
 
   return (
     <>

@@ -24,13 +24,22 @@ export const applicationSchema = z.object({
   consent: z.literal("yes"),
 });
 
-export const invitationSchema = z.object({ email: emailSchema });
+export const invitationSchema = z.object({
+  email: emailSchema.describe("The email address to invite."),
+});
 export const nextOfKinSchema = z.object({
-  legalName: z.string().trim().min(3).max(120),
-  relationship: z.string().trim().min(2).max(80),
-  phone,
-  email: z.union([emailSchema, z.literal("")]),
-  address: z.string().trim().min(5).max(300),
+  legalName: z.string().trim().min(3).max(120).describe("Full legal name."),
+  relationship: z
+    .string()
+    .trim()
+    .min(2)
+    .max(80)
+    .describe("Relationship to the account holder."),
+  phone: phone.describe("Phone number, 7 to 30 characters."),
+  email: z
+    .union([emailSchema, z.literal("")])
+    .describe("Email address, or an empty string for none."),
+  address: z.string().trim().min(5).max(300).describe("Postal address."),
 });
 export const investmentRequestSchemaForLimit = (limitUgx: number) =>
   z.object({
@@ -53,15 +62,23 @@ export const investmentRequestSchema = investmentRequestSchemaForLimit(
 );
 
 export const activationSchema = z.object({
-  investmentId: z.uuid(),
-  bankReference: z.string().trim().min(3).max(120),
+  investmentId: z.uuid().describe("The pending portal reservation to activate."),
+  bankReference: z
+    .string()
+    .trim()
+    .min(3)
+    .max(120)
+    .describe("The reference of the verified payment on the bank record."),
   receivedAmountUgx: z
     .string()
     .trim()
     .regex(/^\d+(?:\.\d{1,8})?$/)
-    .refine((value) => Number(value) > 0),
-  receivedDate: z.iso.date(),
-  confirmation: z.literal("ACTIVATE"),
+    .refine((value) => Number(value) > 0)
+    .describe("The amount received, as digits. Must equal the reserved principal."),
+  receivedDate: z.iso
+    .date()
+    .describe("The date the payment was received, YYYY-MM-DD, Uganda calendar date."),
+  confirmation: z.literal("ACTIVATE").describe("Type ACTIVATE exactly."),
 });
 
 export const maturityChoiceSchema = z.enum([

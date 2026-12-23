@@ -9,6 +9,8 @@ import {
 } from "@/lib/cron-route";
 import type { Json } from "@/lib/database.types";
 import { processDueJobs, type ProcessDueJobsResult } from "@/lib/jobs";
+import { pruneMcp } from "@/lib/mcp/store";
+import type { McpPruneResult } from "@/lib/mcp/types";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";
@@ -62,6 +64,17 @@ async function runMaintenance(request: Request): Promise<Response> {
     }
   }
 
+  // Agent trail retention: its own call, so a failure here or in maintenance
+  // never affects the other. Informational: it does not change the status.
+  let agentTrail: McpPruneResult | null = null;
+  if (admin) {
+    try {
+      agentTrail = await pruneMcp();
+    } catch {
+      // Retried on the next run.
+    }
+  }
+
   // Always drain, even after a maintenance failure, so email never waits on
   // maintenance. The drain gets what remains of the worker's time budget.
   let jobs: ProcessDueJobsResult | null = null;
@@ -108,6 +121,7 @@ async function runMaintenance(request: Request): Promise<Response> {
     trigger,
     maintenance,
     jobs,
+    ...(agentTrail ? { agentTrail } : {}),
     ...health,
     runRecorded,
   };

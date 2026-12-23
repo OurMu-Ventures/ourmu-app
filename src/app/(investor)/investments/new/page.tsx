@@ -7,6 +7,11 @@ import { effectiveInvestmentLimit } from "@/lib/investment-limits";
 import { requireInvestor } from "@/lib/auth";
 import { InfoHint } from "@/components/InfoHint";
 import { bpsToPercent, date, dateTime } from "@/lib/format";
+import {
+  getOpenCycleWithAgreement,
+  getReceivingBank,
+  hasNextOfKin,
+} from "@/lib/queries/investments";
 import { createClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: "New investment" };
@@ -42,24 +47,10 @@ export default async function NewInvestmentPage({
       </>
     );
   const now = new Date().toISOString();
-  const [{ data: cycle }, { data: kin }, { data: bank }] = await Promise.all([
-    supabase
-      .from("investment_cycles")
-      .select("*,agreement_versions(id,title,version,content_hash)")
-      .eq("status", "open")
-      .lte("opens_at", now)
-      .gt("closes_at", now)
-      .maybeSingle(),
-    supabase
-      .from("next_of_kin")
-      .select("id")
-      .eq("user_id", profile.id)
-      .maybeSingle(),
-    supabase
-      .from("bank_instructions")
-      .select("*")
-      .eq("is_active", true)
-      .maybeSingle(),
+  const [cycle, kin, bank] = await Promise.all([
+    getOpenCycleWithAgreement(supabase, now),
+    hasNextOfKin(supabase, profile.id),
+    getReceivingBank(supabase),
   ]);
   if (!cycle)
     return (

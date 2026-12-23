@@ -144,6 +144,62 @@ describe("decidePostLoginDestination", () => {
   });
 });
 
+// The agent consent screen keeps its authorization id in the path, because a
+// query string never survives these rules. The id is a Supabase authorization
+// id (32 base32 characters today).
+describe("agent consent round trip", () => {
+  const investor = { role: "investor", access_status: "active" };
+  const admin = { role: "admin", access_status: "active" };
+  const consent = "/oauth/consent/6vgtsuj3ryk5txaoay65b4qnwxh2l3w6";
+
+  it("keeps the path form through the sanitizer for both roles", () => {
+    expect(sanitizeNextPath(consent)).toBe(consent);
+    expect(sanitizeNextPath(encodeURIComponent(consent))).toBe(consent);
+    expect(resolveNextPath(consent, "investor")).toBe(consent);
+    expect(resolveNextPath(consent, "admin")).toBe(consent);
+  });
+
+  it("still drops the query form Supabase redirects with", () => {
+    const query = "/oauth/consent?authorization_id=6vgtsuj3ryk5txaoay65b4qnwxh2l3w6";
+    expect(sanitizeNextPath(query)).toBeNull();
+    expect(resolveNextPath(query, "investor")).toBe("/dashboard");
+    expect(resolveNextPath(query, "admin")).toBe("/admin");
+  });
+
+  it("returns a partner to the consent screen after signing in", () => {
+    expect(
+      decidePostLoginDestination({ profile: investor, aal2: false, rawNext: consent }),
+    ).toEqual({ kind: "redirect", to: consent });
+  });
+
+  it("takes an administrator through two-factor and back to the consent screen", () => {
+    const decision = decidePostLoginDestination({
+      profile: admin,
+      aal2: false,
+      rawNext: consent,
+    });
+    expect(decision).toEqual({
+      kind: "redirect",
+      to: `/admin/mfa?next=${encodeURIComponent(consent)}`,
+    });
+    // The two-factor page resolves its `next` with the same rules.
+    const next = new URL(
+      (decision as { to: string }).to,
+      "https://ourmu.invalid",
+    ).searchParams.get("next");
+    expect(resolveNextPath(next, "admin")).toBe(consent);
+    expect(
+      decidePostLoginDestination({ profile: admin, aal2: true, rawNext: consent }),
+    ).toEqual({ kind: "redirect", to: consent });
+  });
+
+  it("rejects consent paths that try to leave the screen", () => {
+    expect(sanitizeNextPath("/oauth/consent/../../admin")).toBeNull();
+    expect(sanitizeNextPath("/oauth/consent/abc?next=https://evil.example")).toBeNull();
+    expect(sanitizeNextPath("//evil.example/oauth/consent/abc")).toBeNull();
+  });
+});
+
 describe("parseLoginError", () => {
   it("allowlist known codes and drops everything else", () => {
     expect(parseLoginError("invalid_link")).toBe("invalid_link");

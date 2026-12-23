@@ -22,13 +22,15 @@
     "public:scan": "node scripts/public-release-scan.mjs",
     "release:check": "node scripts/release-check.mjs",
     "db:test:limit-races": "node scripts/test-partner-limit-concurrency.mjs",
-    "db:test:actual-return-races": "node scripts/test-cycle-actual-return-races.mjs"
+    "db:test:actual-return-races": "node scripts/test-cycle-actual-return-races.mjs",
+    "test:mcp-smoke": "node scripts/test-mcp-smoke.mjs"
   },
   "engines": {
     "node": "24.x",
     "npm": "11.x"
   },
   "dependencies": {
+    "@modelcontextprotocol/server": "2.6.0",
     "@pdf-lib/fontkit": "^1.1.1",
     "@radix-ui/react-slot": "^1.5.0",
     "@supabase/ssr": "0.12.7",

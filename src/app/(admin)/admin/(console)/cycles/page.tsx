@@ -11,79 +11,22 @@ import { PendingButton } from "@/components/ui/pending-button";
 import { formatBpsPercent } from "@/lib/actual-returns";
 import { requireAdmin } from "@/lib/auth";
 import { date, dateTime, enumLabel, ugx, units } from "@/lib/format";
+import {
+  getCycles,
+  NEXT_CYCLE_STATUS,
+  recordingStatus,
+} from "@/lib/queries/cycles";
 import { createAdminClient } from "@/lib/supabase/admin";
-
-type ActualReturnState = {
-  actual_return_bps: number | null;
-  late_entry: boolean;
-  locked: boolean;
-  can_record: boolean;
-  blocked_reason: string | null;
-  required: boolean;
-  investment_count: number;
-  principal_ugx: number;
-  projected_profit_ugx: number;
-  actual_profit_ugx: number | null;
-  total_value_ugx: number | null;
-  difference_from_projection_ugx: number | null;
-};
-
-function recordingStatus(state: ActualReturnState, lateEntry: boolean): string {
-  if (state.blocked_reason === "legacy_settlement")
-    return "Legacy per-investment settlement — this cycle cannot adopt a cycle-wide rate";
-  if (state.blocked_reason === "settled")
-    return state.actual_return_bps == null
-      ? "Settlement started without a cycle rate"
-      : "Locked — settlement has started";
-  if (state.actual_return_bps == null)
-    return state.locked
-      ? "Missing after maturity — one late entry allowed; settlement is blocked"
-      : "Not recorded";
-  if (state.locked)
-    return lateEntry ? "Locked — entered after maturity" : "Locked at maturity";
-  return "Published — revisable until maturity";
-}
 
 export const metadata: Metadata = { title: "Investment cycles" };
 
 export default async function CyclesPage() {
   const profile = await requireAdmin();
-  const admin = createAdminClient();
-  const { data: cycles, error: cyclesError } = await admin
-    .from("investment_cycles")
-    .select("*")
-    .order("opens_at", { ascending: false })
-    .order("id", { ascending: true });
-  const nextStatus = {
-    draft: ["open", "Open"],
-    open: ["closed", "Close"],
-    closed: ["matured", "Mature"],
-  } as const;
-  const funded = (cycles ?? []).filter((item) => item.status !== "draft");
-  const states = new Map<string, ActualReturnState>(
-    await Promise.all(
-      funded.map(async (item) => {
-        const { data } = await admin.rpc("preview_cycle_actual_return", {
-          p_admin_id: profile.id,
-          p_admin_aal2: true,
-          p_cycle_id: item.id,
-        });
-        return [item.id, data as unknown as ActualReturnState] as const;
-      }),
-    ),
+  const { cycles, cyclesError, funded, states, recorderName } = await getCycles(
+    createAdminClient(),
+    { adminId: profile.id, adminAal2: true },
   );
-  const recorderIds = [
-    ...new Set(
-      funded
-        .map((item) => item.actual_return_recorded_by)
-        .filter((id): id is string => Boolean(id)),
-    ),
-  ];
-  const { data: recorders } = recorderIds.length
-    ? await admin.from("profiles").select("id,legal_name").in("id", recorderIds)
-    : { data: [] };
-  const recorderName = (id: string | null) =>
-    recorders?.find((row) => row.id === id)?.legal_name ?? "an administrator";
+  const nextStatus = NEXT_CYCLE_STATUS;
   const required = funded.filter((item) => states.get(item.id)?.required);
   return (
     <>

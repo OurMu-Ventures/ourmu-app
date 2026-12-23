@@ -16,11 +16,11 @@ import {
   singleParam,
   type PartnerRef,
 } from "@/lib/partner-portfolio";
+import { loadPartnerListings, resolvePartner } from "@/lib/partners";
 import {
-  loadPartnerListings,
-  partnerInvestmentFilter,
-  resolvePartner,
-} from "@/lib/partners";
+  listRegisterCycles,
+  listRegisterInvestments,
+} from "@/lib/queries/investment-register";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 const PAGE_SIZE = 25;
@@ -76,10 +76,7 @@ export default async function AdminInvestmentsPage({
 
   const [{ data: cycles, error: cyclesError }, resolution, listings] =
     await Promise.all([
-      admin
-        .from("investment_cycles")
-        .select("id,name")
-        .order("opens_at", { ascending: false }),
+      listRegisterCycles(admin),
       partnerRef ? resolvePartner(admin, partnerRef) : null,
       partnerSearch ? loadPartnerListings(admin) : null,
     ]);
@@ -100,21 +97,12 @@ export default async function AdminInvestmentsPage({
 
   const investmentResult = invalidFilter
     ? null
-    : await (async () => {
-        let query = admin
-          .from("investments")
-          .select(
-            "id,investor_id,legacy_partner_id,cycle_id,record_origin,status,units,principal_ugx,projected_value_ugx,reported_payout_ugx,requested_at,maturity_date,investment_accounts(name),profiles(legal_name,email),investment_cycles(name),legacy_partner_identities(canonical_name,normalized_email,profile_id),investment_receipts!investment_receipts_investment_id_fkey(id,receipt_number,pdf_status)",
-            { count: "exact" },
-          );
-        if (selected) query = query.or(partnerInvestmentFilter(selected));
-        if (cycle) query = query.eq("cycle_id", cycle);
-        const start = (page - 1) * PAGE_SIZE;
-        return query
-          .order("requested_at", { ascending: false })
-          .order("id", { ascending: false })
-          .range(start, start + PAGE_SIZE - 1);
-      })();
+    : await listRegisterInvestments(
+        admin,
+        { partner: selected, cycleId: cycle },
+        (page - 1) * PAGE_SIZE,
+        page * PAGE_SIZE - 1,
+      );
   if (investmentResult?.error) throw new Error("Unable to load investments");
   const investments = investmentResult?.data ?? [];
   const count = investmentResult?.count ?? 0;

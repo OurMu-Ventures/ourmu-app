@@ -38,6 +38,14 @@ import {
   investmentRecordedDate,
   pendingReinvestmentCycle,
 } from "@/lib/investments";
+import {
+  getCycleSummary,
+  getMaturityInstruction,
+  getOpenPortalCycle,
+  getPartnerInvestment,
+  listActivePayoutDestinations,
+  listInvestmentAccountMoves,
+} from "@/lib/queries/investments";
 import { createClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: "Investment" };
@@ -53,22 +61,11 @@ export default async function InvestmentPage({
   const { id } = await params;
   const { moved } = await searchParams;
   const supabase = await createClient();
-  const { data } = await supabase
-    .from("investments")
-    .select(
-      "*,investment_agreements(id,pdf_status),bank_receipts!bank_receipts_investment_id_fkey(allocation_kind),investment_receipts!investment_receipts_investment_id_fkey(id,receipt_number,pdf_status,source,transaction_date),investment_cycles(name,opens_at,closes_at,actual_return_bps,legacy_settlement)",
-    )
-    .eq("id", id)
-    .eq("investor_id", profile.id)
-    .maybeSingle();
+  const data = await getPartnerInvestment(supabase, profile.id, id);
   if (!data) notFound();
-  const [accounts, { data: moves }] = await Promise.all([
+  const [accounts, moves] = await Promise.all([
     getInvestmentAccounts(profile.id),
-    supabase
-      .from("investment_account_moves")
-      .select("id,from_account_id,to_account_id,moved_at")
-      .eq("investment_id", id)
-      .order("moved_at"),
+    listInvestmentAccountMoves(supabase, profile.id, id),
   ]);
   const account = accounts.find((account) => account.id === data.account_id);
   const accountName = (accountId: string) =>
@@ -103,42 +100,16 @@ export default async function InvestmentPage({
     | undefined;
   const isMatured = canChooseMaturity(data);
   const nowIso = new Date().toISOString();
-  const [
-    { data: instruction },
-    { data: destinations },
-    { data: assignedCycleRow },
-  ] = isMatured
+  const [instruction, destinations, assignedCycleRow] = isMatured
     ? await Promise.all([
-        supabase
-          .from("maturity_instructions")
-          .select("*")
-          .eq("investment_id", id)
-          .maybeSingle(),
-        supabase
-          .from("payout_destinations")
-          .select("id,channel,provider_label,account_name,account_last_four")
-          .eq("investor_id", profile.id)
-          .eq("is_active", true)
-          .order("created_at", { ascending: false }),
-        supabase
-          .from("investment_cycles")
-          .select(
-            "id,name,maturity_date,agreement_version_id,agreement_versions(title)",
-          )
-          .eq("status", "open")
-          .eq("record_origin", "portal")
-          .lte("opens_at", nowIso)
-          .gt("closes_at", nowIso)
-          .maybeSingle(),
+        getMaturityInstruction(supabase, profile.id, id),
+        listActivePayoutDestinations(supabase, profile.id),
+        getOpenPortalCycle(supabase, nowIso),
       ])
-    : [{ data: null }, { data: null }, { data: null }];
-  const { data: recordedCycle } = instruction?.target_cycle_id
-    ? await supabase
-        .from("investment_cycles")
-        .select("id,name,maturity_date")
-        .eq("id", instruction.target_cycle_id)
-        .maybeSingle()
-    : { data: null };
+    : [null, null, null];
+  const recordedCycle = instruction?.target_cycle_id
+    ? await getCycleSummary(supabase, instruction.target_cycle_id)
+    : null;
   const instructionBasis =
     instruction?.amount_basis === "actual" ? "actual" : "projected";
   const instructionTerms = instruction

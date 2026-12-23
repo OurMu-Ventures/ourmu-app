@@ -17,7 +17,7 @@ not guaranteed support or acceptance.
 - Resend-backed Supabase Auth email and application transactional mail, using separate production credentials.
 - No application payment collection. Staff verify bank transfers outside the portal.
 
-See [architecture](docs/architecture.md), [security model](docs/security.md), and [production runbook](docs/production-runbook.md).
+See [architecture](docs/architecture.md), [security model](docs/security.md), [production runbook](docs/production-runbook.md), and [agent access (MCP server)](docs/mcp-server.md).
 
 ## Local setup
 

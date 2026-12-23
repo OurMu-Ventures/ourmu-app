@@ -15,6 +15,7 @@ Accounts may register up to two additional email contacts. A contact is inactive
 - Browser roles have no write grant on protected records.
 - Server Actions authenticate and authorize independently; Proxy only refreshes sessions and provides optimistic route gating.
 - Financial RPC execution is revoked from `PUBLIC`, `anon`, and `authenticated` and granted to `service_role` alone.
+- Tokens issued to AI apps (agent access, off by default) are refused by a restrictive RLS policy on every exposed table and on Storage, so they work only at `/api/mcp`, which re-checks the caller on every request. See `docs/mcp-server.md`.
 
 Logs may contain request IDs, action names, entity UUIDs, status codes, durations, and safe error codes. They must never contain NIN, decrypted identity data, email addresses, bank reference, verification or invite token, magic link, signed URL, service-role/database/age secret, or raw job payload.
 

@@ -65,6 +65,8 @@ export async function proxy(request: NextRequest) {
 
 export const config = {
   matcher: [
-    "/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
+    // The MCP endpoint and the OAuth discovery documents carry no cookie
+    // session (bearer token or public), so the proxy has nothing to do there.
+    "/((?!_next/static|_next/image|favicon.ico|api/mcp(?:/|$)|\\.well-known/|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
   ],
 };

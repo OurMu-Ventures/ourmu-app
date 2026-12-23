@@ -1,9 +1,15 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
-import { z } from "zod";
 import { requireAdmin } from "@/lib/auth";
-import { publicError, requestId } from "@/lib/db";
+import { webContext } from "@/lib/commands/context";
+import {
+  completeOfflineReinvestment as completeOfflineReinvestmentCommand,
+  offlineRevocationInput,
+  recordOfflineReinvestment as recordOfflineReinvestmentCommand,
+  revokeOfflineReinvestment as revokeOfflineReinvestmentCommand,
+} from "@/lib/commands/offline-reinvestment";
+import { toActionState } from "@/lib/commands/result";
+import { requestId } from "@/lib/db";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import {
@@ -21,12 +27,10 @@ async function administrator() {
   return profile;
 }
 
-function refresh() {
-  revalidatePath("/admin/maturities/offline");
-  revalidatePath("/admin/maturities");
-  revalidatePath("/admin/investments");
-  revalidatePath("/admin/cycles");
-}
+type Administrator = NonNullable<Awaited<ReturnType<typeof administrator>>>;
+
+const context = (profile: Administrator) =>
+  webContext.admin(profile, { createAdminClient, createClient, requestId });
 
 export async function recordOfflineReinvestment(
   _: ActionState,
@@ -45,42 +49,9 @@ export async function recordOfflineReinvestment(
       message: "Complete the evidence details and all verification checks.",
       fieldErrors: parsed.error.flatten().fieldErrors,
     };
-  const input = parsed.data;
-  const { error } = await createAdminClient().rpc(
-    "record_offline_reinvestment",
-    {
-      p_admin_id: profile.id,
-      p_admin_aal2: true,
-      p_request_id: requestId(),
-      p_investment_id: input.investmentId,
-      p_cycle_id: input.cycleId,
-      p_agreement_hash: input.agreementHash,
-      p_amount: Number(input.amount),
-      p_authorized_on: input.authorizedOn,
-      p_method: input.method,
-      p_evidence_reference: input.evidenceReference,
-      p_verification_notes: input.verificationNotes,
-      p_target_maturity_date: input.targetMaturityDate,
-      p_target_return_bps: input.targetReturnBps,
-      p_identity_verified: true,
-      p_settlement_checked: true,
-      p_agreement_accepted: true,
-    },
+  return toActionState(
+    await recordOfflineReinvestmentCommand(context(profile), parsed.data),
   );
-  if (error)
-    return {
-      ok: false,
-      message: publicError(
-        error,
-        "Authorization could not be recorded. Refresh and review the terms.",
-      ),
-    };
-  refresh();
-  return {
-    ok: true,
-    message:
-      "Offline authorization recorded. Review it below before completing the reinvestment.",
-  };
 }
 
 export async function completeOfflineReinvestment(
@@ -96,30 +67,9 @@ export async function completeOfflineReinvestment(
   const parsed = offlineCompletionSchema.safeParse(Object.fromEntries(form));
   if (!parsed.success)
     return { ok: false, message: "Type REINVEST to confirm completion." };
-  const { error } = await createAdminClient().rpc(
-    "complete_offline_reinvestment",
-    {
-      p_admin_id: profile.id,
-      p_admin_aal2: true,
-      p_request_id: requestId(),
-      p_authorization_id: parsed.data.authorizationId,
-      p_confirmation: parsed.data.confirmation,
-    },
+  return toActionState(
+    await completeOfflineReinvestmentCommand(context(profile), parsed.data),
   );
-  if (error)
-    return {
-      ok: false,
-      message: publicError(
-        error,
-        "Completion failed. No investment was created.",
-      ),
-    };
-  refresh();
-  return {
-    ok: true,
-    message:
-      "Reinvestment completed. The active investment and receipt were recorded together.",
-  };
 }
 
 export async function revokeOfflineReinvestment(
@@ -132,39 +82,13 @@ export async function revokeOfflineReinvestment(
       ok: false,
       message: "Complete administrator two-factor authentication first.",
     };
-  const parsed = z
-    .object({
-      authorizationId: z.uuid(),
-      reason: z.string().trim().min(10).max(2000),
-    })
-    .safeParse(Object.fromEntries(form));
+  const parsed = offlineRevocationInput.safeParse(Object.fromEntries(form));
   if (!parsed.success)
     return {
       ok: false,
       message: "Enter a revocation reason of 10–2000 characters.",
     };
-  const { error } = await createAdminClient().rpc(
-    "revoke_offline_reinvestment",
-    {
-      p_admin_id: profile.id,
-      p_admin_aal2: true,
-      p_request_id: requestId(),
-      p_authorization_id: parsed.data.authorizationId,
-      p_reason: parsed.data.reason,
-    },
+  return toActionState(
+    await revokeOfflineReinvestmentCommand(context(profile), parsed.data),
   );
-  if (error)
-    return {
-      ok: false,
-      message: publicError(
-        error,
-        "Revocation failed. Completed reinvestments cannot be revoked here.",
-      ),
-    };
-  refresh();
-  return {
-    ok: true,
-    message:
-      "Authorization revoked. Its original evidence remains in the audit history.",
-  };
 }

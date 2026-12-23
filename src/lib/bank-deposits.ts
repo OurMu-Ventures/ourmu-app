@@ -134,6 +134,39 @@ export function parseDepositAllocationForm(
       amount_ugx: placement.data,
     });
   }
+  return completeDepositAllocation(parsed.data, allocations);
+}
+
+const allocationLineSchema = z.discriminatedUnion("kind", [
+  z.object({
+    kind: z.literal("reservation"),
+    investment_id: z.uuid(),
+    account_id: z.uuid(),
+    amount_ugx: amount,
+  }),
+  z.object({
+    kind: z.literal("offline_placement"),
+    account_id: z.uuid(),
+    amount_ugx: amount,
+  }),
+]);
+
+/**
+ * The whole allocation as one typed object: the form's fields plus its lines.
+ * This is what a caller without a form (an agent) sends.
+ */
+export const depositAllocationSchema = depositSchema.extend({
+  allocations: z.array(allocationLineSchema).min(1).max(MAX_DEPOSIT_LINES),
+});
+
+// The checks that need the fields and the lines together. Shared by the form
+// parser and by callers that already hold typed lines.
+export function completeDepositAllocation(
+  data: z.infer<typeof depositSchema>,
+  allocations: DepositAllocationLine[],
+):
+  | { ok: true; input: DepositAllocationInput }
+  | { ok: false; message: string } {
   if (!allocations.length || allocations.length > MAX_DEPOSIT_LINES)
     return {
       ok: false,
@@ -141,19 +174,19 @@ export function parseDepositAllocationForm(
     };
   if (
     allocations.some((line) => line.kind === "offline_placement") &&
-    parsed.data.agreementAccepted !== "yes"
+    data.agreementAccepted !== "yes"
   )
     return {
       ok: false,
       message:
         "Confirm the partner accepted the cycle agreement shown, as instructed offline, before creating placements.",
     };
-  const receivedAt = parsed.data.receivedTime
-    ? kampalaLocalToIso(`${parsed.data.receivedDate}T${parsed.data.receivedTime}`)
+  const receivedAt = data.receivedTime
+    ? kampalaLocalToIso(`${data.receivedDate}T${data.receivedTime}`)
     : null;
-  if (parsed.data.receivedTime && !receivedAt)
+  if (data.receivedTime && !receivedAt)
     return { ok: false, message: "Enter the statement time as HH:MM (Uganda)." };
-  return { ok: true, input: { ...parsed.data, receivedAt, allocations } };
+  return { ok: true, input: { ...data, receivedAt, allocations } };
 }
 
 // Exact cents comparison for the running total; inputs have two decimals at most.

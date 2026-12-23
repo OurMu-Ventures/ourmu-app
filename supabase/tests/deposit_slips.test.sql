@@ -67,6 +67,10 @@ select ok(not public.can_upload_deposit_slip((select path from public.deposit_sl
 select ok(not public.finalize_deposit_slip((select id from public.deposit_slips where state='uploading'),'b2b2b2b2-b2b2-b2b2-b2b2-b2b2b2b2b2b2'),'stale finalization rejected');
 select lives_ok($$select public.reserve_deposit_slip('b2b2b2b2-b2b2-b2b2-b2b2-b2b2b2b2b2b2',(select id from slip_test_ids),'image/png',100,209715200)$$,'stale slot does not consume live attachment limit');
 select ok(public.finalize_deposit_slip((select id from public.deposit_slips where state='uploading' order by created_at desc limit 1),'b2b2b2b2-b2b2-b2b2-b2b2-b2b2b2b2b2b2'),'fresh finalization succeeds');
+select ok(public.finalize_deposit_slip((select id from public.deposit_slips where state='ready'),
+  'b2b2b2b2-b2b2-b2b2-b2b2-b2b2b2b2b2b2'), 'retry finalization preserves the ready attachment');
+select ok(not public.finalize_deposit_slip((select id from public.deposit_slips where state='ready'),
+  'a1a1a1a1-a1a1-a1a1-a1a1-a1a1a1a1a1a1'), 'retry does not report another partner’s attachment');
 set local role authenticated;
 select is((select count(*) from public.deposit_slips),1::bigint,'owner SELECT shows only ready unexpired slips');
 reset role;

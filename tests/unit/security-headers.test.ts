@@ -9,6 +9,11 @@ async function resolveHeadersForPath(pathname: string): Promise<Record<string, s
   const matches = (source: string) => {
     if (source === pathname) return true;
     if (source === "/(.*)") return true;
+    // `/prefix/:path*` matches the prefix itself and everything below it.
+    if (source.endsWith("/:path*")) {
+      const prefix = source.slice(0, -"/:path*".length);
+      return pathname === prefix || pathname.startsWith(`${prefix}/`);
+    }
     return false;
   };
   const merged: Record<string, string> = {};
@@ -41,5 +46,34 @@ describe("auth/start response headers", () => {
     const headers = await resolveHeadersForPath("/login");
     expect(headers["Referrer-Policy"]).toBe("strict-origin-when-cross-origin");
     expect(headers["Cache-Control"]).toBeUndefined();
+  });
+});
+
+describe("agent consent response headers", () => {
+  it.each(["/oauth/consent", "/oauth/consent/6vgtsuj3ryk5txaoay65b4qnwxh2l3w6"])(
+    "never caches, frames or leaks %s",
+    async (path) => {
+      const headers = await resolveHeadersForPath(path);
+      expect(headers["Cache-Control"]).toBe("no-store");
+      expect(headers["Referrer-Policy"]).toBe("strict-origin");
+      expect(headers["X-Frame-Options"]).toBe("DENY");
+      expect(headers["Content-Security-Policy"]).toBe("frame-ancestors 'none'");
+      expect(headers["X-Content-Type-Options"]).toBe("nosniff");
+    },
+  );
+
+  it("keeps the consent rule after the catch-all so it wins the merge", async () => {
+    const rules = (await nextConfig.headers?.()) ?? [];
+    const genericIndex = rules.findIndex((rule) => rule.source === "/(.*)");
+    const consentIndex = rules.findIndex(
+      (rule) => rule.source === "/oauth/consent/:path*",
+    );
+    expect(consentIndex).toBeGreaterThan(genericIndex);
+  });
+
+  it("does not spread the consent rule to neighbouring paths", async () => {
+    const headers = await resolveHeadersForPath("/oauth/consented");
+    expect(headers["Cache-Control"]).toBeUndefined();
+    expect(headers["Referrer-Policy"]).toBe("strict-origin-when-cross-origin");
   });
 });
