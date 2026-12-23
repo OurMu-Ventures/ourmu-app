@@ -497,6 +497,7 @@ export async function runTool(
         requestId,
         userId: actor.userId,
         clientId: actor.clientId,
+        sessionId: actor.sessionId,
         tool: meta.name,
         kind: meta.kind,
         inputHash:

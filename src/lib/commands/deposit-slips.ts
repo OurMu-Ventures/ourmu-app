@@ -44,28 +44,41 @@ export function anyReservation(ctx: AdminCtx): ReservationScope {
 
 const UNAVAILABLE = fail("reservation_unavailable", "Reservation unavailable.");
 
+/** PostgREST's answer to `.single()` when no row matches: not a failed read. */
+const NO_ROW = "PGRST116";
+const readFailed = (error: { code?: string } | null) =>
+  Boolean(error && error.code !== NO_ROW);
+
 /**
- * True when the investment is a pending portal reservation the caller may
- * work with: their own, or anyone's for an administrator.
+ * "open" when the investment is a pending portal reservation the caller may
+ * work with: their own, or anyone's for an administrator. "unknown" when the
+ * database could not say.
  */
-async function reservationOpen(
+async function reservationState(
   db: SlipDb,
   ctx: InvestorCtx,
   investmentId: string,
   scope: ReservationScope,
-) {
+): Promise<"open" | "closed" | "unknown"> {
   let query = db
     .from("investments")
     .select("id,status,investor_id,record_origin")
     .eq("id", investmentId);
   if (scope !== ANY) query = query.eq("investor_id", ctx.userId);
-  const { data } = await query.single();
-  return Boolean(
-    data &&
-      data.status === "reserved" &&
-      data.record_origin === "portal" &&
-      (scope === ANY || data.investor_id === ctx.userId),
-  );
+  const { data, error } = await query.single();
+  if (readFailed(error)) return "unknown";
+  return data &&
+    data.status === "reserved" &&
+    data.record_origin === "portal" &&
+    (scope === ANY || data.investor_id === ctx.userId)
+    ? "open"
+    : "closed";
+}
+
+async function reservationOpen(
+  ...args: Parameters<typeof reservationState>
+): Promise<boolean> {
+  return (await reservationState(...args)) === "open";
 }
 
 /** The ready, unexpired deposit slips of a reservation, oldest first. */
@@ -181,15 +194,22 @@ export async function finalizeDepositSlip(
   scope: ReservationScope = OWN,
 ): Promise<CommandResult<{ slipId: string }>> {
   const db = ctx.db as unknown as SlipDb;
-  if (!(await reservationOpen(db, ctx, input.investmentId, scope)))
-    return UNAVAILABLE;
-  const { data: d } = await db
+  const reservation = await reservationState(
+    db,
+    ctx,
+    input.investmentId,
+    scope,
+  );
+  if (reservation === "unknown") return NOT_CHECKED;
+  if (reservation === "closed") return UNAVAILABLE;
+  const { data: d, error: lookupError } = await db
     .from("deposit_slips")
     .select(SLIP_COLUMNS)
     .eq("id", input.slipId)
     .eq("investment_id", input.investmentId)
     .eq("investor_id", ctx.userId)
     .single();
+  if (readFailed(lookupError)) return NOT_CHECKED;
   const attached = ok("Deposit slip attached.", { slipId: input.slipId });
   if (d?.state === "ready" && Date.parse(d.expires_at) > Date.now())
     return attached;

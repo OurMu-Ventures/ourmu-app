@@ -210,6 +210,7 @@ describe("runTool(): arguments", () => {
     expect(vi.mocked(beginToolCall).mock.calls[0][0]).toMatchObject({
       kind: "read",
       inputHash: null,
+      sessionId: testSession().actor.sessionId,
     });
     expect(finished()[1]).toMatchObject({ errorCode: "invalid_input" });
   });

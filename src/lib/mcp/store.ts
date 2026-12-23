@@ -383,7 +383,7 @@ const beginSchema = z
   });
 
 /**
- * Start a tool call: the grant and kill-switch check, every rate limit,
+ * Start a tool call: the grant, session and kill-switch check, every rate limit,
  * idempotency, the repeated-failure refusal and the direct email budget, in
  * one atomic step. Refusals are returned, not thrown, and leave no call row.
  *
@@ -402,6 +402,8 @@ export async function beginToolCall(
     inputHash: string | null;
     idempotencyKey: string | null;
     directEmails: number;
+    /** The caller's Supabase Auth session; it must belong to the current approval. */
+    sessionId: string;
     limits?: ToolCallLimits;
   },
   signal?: AbortSignal,
@@ -416,6 +418,7 @@ export async function beginToolCall(
     p_idempotency_key: orNull(input.idempotencyKey),
     p_direct_emails: input.directEmails,
     p_limits: input.limits ?? TOOL_CALL_LIMITS,
+    p_session_id: input.sessionId,
   });
   return unwrap("mcp_begin_tool_call", result, beginSchema);
 }

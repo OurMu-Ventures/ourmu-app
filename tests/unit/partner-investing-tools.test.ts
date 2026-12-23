@@ -1430,6 +1430,52 @@ describe("deposit slips", () => {
     });
   });
 
+  it.each(["investments", "deposit_slips"])(
+    "names the stored slip when the %s read fails after an inline upload",
+    async (failing) => {
+      vi.stubEnv("DEPOSIT_SLIPS_ENABLED", "true");
+      const bytes = await png();
+      const uploading = { ...slip, state: "uploading", bytes: bytes.length };
+      let stored = false;
+      const row = (table: string, data: unknown) => () =>
+        stored && table === failing
+          ? { data: null, error: { code: "", message: "fetch failed" } }
+          : { data, error: null };
+      const { db, queries } = fakeDb({
+        tables: {
+          investments: row("investments", reservation),
+          deposit_slips: row("deposit_slips", uploading),
+        },
+        rpcs: { reserve_deposit_slip: { data: uploading, error: null } },
+        storage: {
+          upload: () => {
+            stored = true;
+            return { data: {}, error: null };
+          },
+        },
+      });
+      const result = await toolNamed("partner_upload_deposit_slip")!.handler(
+        testContext("partner", { db }),
+        {
+          investmentId: INVESTMENT,
+          mime: "image/png",
+          contentBase64: bytes.toString("base64"),
+        },
+        call,
+      );
+      expect(result).toMatchObject({
+        ok: false,
+        code: "deposit_slip_not_checked",
+      });
+      expect(result.message).toContain(SLIP);
+      expect(
+        queries
+          .flatMap((query) => query.calls)
+          .some((entry) => entry.method === "update"),
+      ).toBe(false);
+    },
+  );
+
   it("names the stored slip when an inline upload could not be checked yet", async () => {
     vi.stubEnv("DEPOSIT_SLIPS_ENABLED", "true");
     const bytes = await png();

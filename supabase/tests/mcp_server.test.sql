@@ -47,12 +47,25 @@ begin
       || case when p_client is null then '{}'::jsonb else jsonb_build_object('client_id', p_client, 'scope', 'email') end)::text end, true);
 end;
 $$;
+-- A session bound to the current approval, as the exchange hooks leave it.
+create function pg_temp.bound_session(p_user uuid, p_client uuid) returns uuid language plpgsql as $$
+declare v_id uuid := md5(p_user::text || p_client::text)::uuid;
+begin
+  insert into auth.sessions (id, user_id, created_at, updated_at) values (v_id, p_user, now(), now())
+  on conflict (id) do nothing;
+  insert into private.mcp_oauth_sessions (session_id, user_id, client_id, exchange_xid, authorization_id, resource, grant_epoch)
+  values (v_id, p_user, p_client, pg_current_xact_id(), 'fixture-' || v_id, 'https://portal.test/api/mcp',
+    (select g.sessions_from from private.mcp_grants g where g.user_id = p_user and g.client_id = p_client))
+  on conflict (session_id) do update set grant_epoch = excluded.grant_epoch;
+  return v_id;
+end;
+$$;
 create function pg_temp.begin_call(
   p_user uuid, p_tool text, p_kind text, p_hash text default null, p_key text default null,
   p_emails integer default 0, p_overrides jsonb default '{}', p_client uuid default pg_temp.client()
 ) returns jsonb language sql as $$
   select public.mcp_begin_tool_call(gen_random_uuid(), p_user, p_client, p_tool, p_kind, p_hash, p_key, p_emails,
-    pg_temp.limits(p_overrides))
+    pg_temp.limits(p_overrides), pg_temp.bound_session(p_user, p_client))
 $$;
 
 -- ---------------------------------------------------------------------------
@@ -76,7 +89,7 @@ select function_privs_are('public', 'mcp_resolve_grant', array['uuid','uuid','in
 select function_privs_are('public', 'mcp_upsert_grant', array['uuid','uuid','text','text','boolean','uuid'], 'service_role', array['EXECUTE'], 'service role records grants');
 select function_privs_are('public', 'mcp_revoke_grants', array['uuid','boolean','uuid','uuid','text','uuid'], 'service_role', array['EXECUTE'], 'service role revokes grants');
 select function_privs_are('public', 'mcp_list_grants', array['uuid','boolean'], 'service_role', array['EXECUTE'], 'service role lists grants');
-select function_privs_are('public', 'mcp_begin_tool_call', array['uuid','uuid','uuid','text','text','text','text','integer','jsonb'], 'service_role', array['EXECUTE'], 'service role begins tool calls');
+select function_privs_are('public', 'mcp_begin_tool_call', array['uuid','uuid','uuid','text','text','text','text','integer','jsonb','uuid'], 'service_role', array['EXECUTE'], 'service role begins tool calls');
 select function_privs_are('public', 'mcp_finish_tool_call', array['uuid','uuid','text','text','boolean','jsonb','integer','uuid[]'], 'service_role', array['EXECUTE'], 'service role finishes tool calls');
 select function_privs_are('public', 'mcp_recent_calls', array['uuid','integer','timestamptz'], 'service_role', array['EXECUTE'], 'service role reads recent calls');
 select function_privs_are('public', 'mcp_calls_for_requests', array['uuid[]'], 'service_role', array['EXECUTE'], 'service role maps audit requests to calls');
@@ -457,11 +470,22 @@ select throws_ok($$select pg_temp.begin_call(pg_temp.partner(), 'partner_x_get',
 select throws_ok($$select pg_temp.begin_call(pg_temp.partner(), 'partner_x_get', 'read', null, null, 1)$$, '22023', 'tool call input is invalid', 'a read sends no email');
 select throws_ok($$select pg_temp.begin_call(pg_temp.partner(), 'partner_x_update', 'write', 'not-a-hash')$$, '22023', 'tool call input is invalid', 'hashes are 64 hex characters');
 select throws_ok($$select public.mcp_begin_tool_call(gen_random_uuid(), pg_temp.partner(), pg_temp.client(), 'partner_x_get', 'read', null, null, 0,
-  pg_temp.limits() - 'writes_per_hour')$$, '22023', 'agent limits are invalid', 'a missing limit refuses the call');
+  pg_temp.limits() - 'writes_per_hour', gen_random_uuid())$$, '22023', 'agent limits are invalid', 'a missing limit refuses the call');
 select throws_ok($$select pg_temp.begin_call(pg_temp.partner(), 'partner_x_get', 'read', p_overrides => '{"calls_per_hour": 0}')$$,
   '22023', 'agent limits are invalid', 'a zero limit refuses the call');
 select throws_ok($$select pg_temp.begin_call(pg_temp.partner(), 'partner_x_get', 'read', p_overrides => '{"calls_per_hour": "many"}')$$,
   '22023', 'agent limits are invalid', 'a malformed limit refuses the call');
+select throws_ok($$select public.mcp_begin_tool_call(gen_random_uuid(), pg_temp.partner(), pg_temp.client(), 'partner_x_get', 'read', null, null, 0,
+  pg_temp.limits(), null)$$, '22023', 'tool call input is invalid', 'a call needs its session');
+-- The app is approved again after the endpoint accepted the request, before the
+-- tool starts: the older session must not run under the new approval.
+create temp table mcp_race on commit drop as select pg_temp.bound_session(pg_temp.partner(), pg_temp.client()) as session_id;
+select lives_ok($$select public.mcp_upsert_grant(pg_temp.partner(), pg_temp.client(), 'Again', 'claude.ai', false, gen_random_uuid())$$,
+  'the app is approved again while a request is in flight');
+select is(public.mcp_begin_tool_call(gen_random_uuid(), pg_temp.partner(), pg_temp.client(), 'partner_x_update', 'write', pg_temp.h('race'), 'race-key', 0,
+  pg_temp.limits(), (select session_id from mcp_race)) ->> 'code', 'grant_missing', 'a session of the earlier approval cannot start a tool');
+update private.mcp_grants set refusals = 0, last_refusal_code = null, last_refused_at = null
+  where user_id = pg_temp.partner() and client_id = pg_temp.client();
 select is((select count(*) from private.mcp_tool_calls), 0::bigint, 'refused and invalid calls leave no rows');
 
 -- ---------------------------------------------------------------------------
@@ -469,7 +493,8 @@ select is((select count(*) from private.mcp_tool_calls), 0::bigint, 'refused and
 -- ---------------------------------------------------------------------------
 create temp table mcp_t (name text primary key, value jsonb) on commit drop;
 insert into mcp_t values ('read', public.mcp_begin_tool_call('d1000000-0000-4000-8000-000000000001', pg_temp.partner(), pg_temp.client(),
-  'partner_portfolio_get', 'read', null, null, 0, pg_temp.limits()));
+  'partner_portfolio_get', 'read', null, null, 0, pg_temp.limits(),
+  pg_temp.bound_session(pg_temp.partner(), pg_temp.client())));
 select is((select value ->> 'status' from mcp_t where name = 'read'), 'started', 'a read call starts');
 select is((select outcome from private.mcp_tool_calls where request_id = 'd1000000-0000-4000-8000-000000000001'), 'started', 'the call is recorded as started');
 select ok((select last_used_at is not null from private.mcp_grants where user_id = pg_temp.partner() and client_id = pg_temp.client()),

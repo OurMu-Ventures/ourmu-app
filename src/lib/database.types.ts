@@ -3107,6 +3107,7 @@ export type Database = {
           p_kind: string
           p_limits: Json
           p_request_id: string
+          p_session_id: string
           p_tool: string
           p_user_id: string
         }

@@ -585,7 +585,8 @@ create function public.mcp_begin_tool_call(
   p_input_hash text,
   p_idempotency_key text,
   p_direct_emails integer,
-  p_limits jsonb
+  p_limits jsonb,
+  p_session_id uuid
 ) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare
@@ -611,7 +612,7 @@ declare
   v_all_today integer;
   v_all_month integer;
 begin
-  if p_request_id is null or p_user_id is null or p_client_id is null
+  if p_request_id is null or p_user_id is null or p_client_id is null or p_session_id is null
     or p_tool is null or p_tool !~ '^[a-z][a-z0-9_]{2,63}$'
     or p_kind is null or p_kind not in ('read', 'write')
     or (p_input_hash is not null and p_input_hash !~ '^[0-9a-f]{64}$')
@@ -628,10 +629,16 @@ begin
   if not coalesce((select s.enabled from private.mcp_settings s where s.id), false) then
     return private.mcp_refuse(p_user_id, p_client_id, v_now, 'agent_access_off', null);
   end if;
+  -- The session must still belong to the current approval. The endpoint checked
+  -- this when the request arrived, but the person may have approved the app
+  -- again since then; that approval must not admit (or answer) an older session.
   if not exists (
-    select 1 from private.mcp_grants g join public.profiles p on p.id = g.user_id
+    select 1 from private.mcp_grants g
+    join public.profiles p on p.id = g.user_id
+    join private.mcp_oauth_sessions s on s.user_id = g.user_id and s.client_id = g.client_id
+      and s.grant_epoch = g.sessions_from
     where g.user_id = p_user_id and g.client_id = p_client_id and g.revoked_at is null
-      and p.access_status = 'active') then
+      and p.access_status = 'active' and s.session_id = p_session_id) then
     return private.mcp_refuse(p_user_id, p_client_id, v_now, 'grant_missing', null);
   end if;
 
@@ -1141,7 +1148,7 @@ revoke all on function
   public.mcp_upsert_grant(uuid, uuid, text, text, boolean, uuid),
   public.mcp_revoke_grants(uuid, boolean, uuid, uuid, text, uuid),
   public.mcp_list_grants(uuid, boolean),
-  public.mcp_begin_tool_call(uuid, uuid, uuid, text, text, text, text, integer, jsonb),
+  public.mcp_begin_tool_call(uuid, uuid, uuid, text, text, text, text, integer, jsonb, uuid),
   public.mcp_finish_tool_call(uuid, uuid, text, text, boolean, jsonb, integer, uuid[]),
   public.mcp_recent_calls(uuid, integer, timestamptz),
   public.mcp_calls_for_requests(uuid[]),
@@ -1158,7 +1165,7 @@ grant execute on function
   public.mcp_upsert_grant(uuid, uuid, text, text, boolean, uuid),
   public.mcp_revoke_grants(uuid, boolean, uuid, uuid, text, uuid),
   public.mcp_list_grants(uuid, boolean),
-  public.mcp_begin_tool_call(uuid, uuid, uuid, text, text, text, text, integer, jsonb),
+  public.mcp_begin_tool_call(uuid, uuid, uuid, text, text, text, text, integer, jsonb, uuid),
   public.mcp_finish_tool_call(uuid, uuid, text, text, boolean, jsonb, integer, uuid[]),
   public.mcp_recent_calls(uuid, integer, timestamptz),
   public.mcp_calls_for_requests(uuid[]),

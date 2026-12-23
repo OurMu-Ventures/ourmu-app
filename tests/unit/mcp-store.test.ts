@@ -301,6 +301,7 @@ describe("tool calls", () => {
     requestId: REQUEST,
     userId: USER,
     clientId: CLIENT,
+    sessionId: "5e000000-0000-4000-8000-000000000001",
     tool: "partner_portfolio_get",
     kind: "read" as const,
     inputHash: null,
@@ -321,6 +322,7 @@ describe("tool calls", () => {
       p_idempotency_key: null,
       p_direct_emails: 0,
       p_limits: TOOL_CALL_LIMITS,
+      p_session_id: "5e000000-0000-4000-8000-000000000001",
     });
   });
 
@@ -653,6 +655,7 @@ describe("failures", () => {
         requestId: REQUEST,
         userId: USER,
         clientId: CLIENT,
+        sessionId: "5e000000-0000-4000-8000-000000000001",
         tool: "partner_portfolio_get",
         kind: "read",
         inputHash: null,
