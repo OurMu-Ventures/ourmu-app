@@ -2,14 +2,16 @@
 
 import { redirect } from "next/navigation";
 
-import { requestId } from "@/lib/db";
-import { loadConsentState } from "@/lib/mcp/authorization";
+import {
+  loadConsentState,
+  saveAuthorizationApproval,
+} from "@/lib/mcp/authorization";
 import {
   denialRedirect,
   parseAuthorizationId,
   type ConsentDecision,
 } from "@/lib/mcp/consent";
-import { McpStoreError, upsertGrant } from "@/lib/mcp/store";
+import { McpStoreError } from "@/lib/mcp/store";
 import type { ActionState } from "@/lib/validation";
 
 // Approve and Deny on the consent screen. Nothing from the form is trusted
@@ -67,7 +69,7 @@ export async function approveAgentAccess(
   ) {
     return { ok: false, message: refusal(decision) };
   }
-  const { authorization, target, isAdmin } = decision;
+  const { authorization, isAdmin } = decision;
 
   // An administrator proves two-factor now, in this request: a session that
   // passed it weeks ago does not count. The grant's two-factor time is taken
@@ -145,18 +147,18 @@ export async function approveAgentAccess(
     destination = approved.data.redirect_url;
   }
 
-  // Record the portal's own grant only now that Supabase has approved. If
-  // this fails the person is not sent back: a token without a grant is
-  // refused by the MCP endpoint, so nothing was handed out.
+  // Record this authorization before handing out its code. An OAuth session
+  // minted by any other authorization cannot use the portal's grant.
   try {
-    await upsertGrant({
-      userId: profile.id,
-      clientId: authorization.clientId,
-      clientName: authorization.clientName,
-      redirectHost: target.host,
-      mfaVerified: isAdmin,
-      requestId: requestId(),
-    });
+    if (
+      !(await saveAuthorizationApproval(
+        authorizationId,
+        profile.id,
+        decision,
+        true,
+      ))
+    )
+      return { ok: false, message: START_AGAIN };
   } catch (error) {
     console.error("mcp.consent.grant_failed", {
       code: error instanceof McpStoreError ? error.code : null,

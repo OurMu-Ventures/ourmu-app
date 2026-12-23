@@ -76,6 +76,7 @@ select case when pg_temp.ready() then
        'client_id', pg_temp.client(),
        'client_name', 'Example App',
        'redirect_uri', 'https://app.example.test/cb',
+       'resource', null,
        'scope', 'email',
        'state', 'state-1',
        'user_id', null,

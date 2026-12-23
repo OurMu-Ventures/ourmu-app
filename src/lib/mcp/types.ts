@@ -1,6 +1,11 @@
 import { z } from "zod";
 
-import type { AdminCtx, CommandProfile, InvestorCtx } from "@/lib/commands/context";
+import type {
+  AdminCtx,
+  CommandProfile,
+  InvestorCtx,
+} from "@/lib/commands/context";
+import type { Json } from "@/lib/database.types";
 import type { CommandResult } from "@/lib/commands/result";
 import {
   MCP_CONFIRMATION_CODE_DIGITS,
@@ -132,6 +137,8 @@ export type ToolCall = {
   tool: string;
   /** True when this call consumed a per-action code. */
   confirmed: boolean;
+  /** Database precondition captured by the preview whose code was consumed. */
+  confirmedState?: Json;
   /**
    * Records a request id that did not come from `ctx.newRequestId()` against
    * this call, so audit rows written under it are attributed to the agent.
@@ -152,6 +159,8 @@ export type ConfirmationPreview = {
    * change between the two calls needs a new code.
    */
   revision: string;
+  /** Optional state to check again inside the transaction that writes. */
+  expectedState?: Json;
 };
 
 /** A tool: its metadata plus the handler that calls a command or query. */
@@ -330,6 +339,7 @@ export type McpGrant = {
   clientId: string;
   clientName: string;
   redirectHost: string | null;
+  redirectUri?: string | null;
   approvedAt: string;
   mfaVerifiedAt: string | null;
 };

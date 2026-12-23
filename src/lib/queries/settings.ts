@@ -10,13 +10,14 @@ type Reader = Pick<CommandDb, "from">;
 
 /** The receiving bank instructions partners are shown now, or null. */
 export async function getActiveBankInstructions(db: Reader) {
-  const { data } = await db
+  const { data, error } = await db
     .from("bank_instructions")
     .select(
-      "bank_name,account_name,account_number,branch,swift_code,instructions",
+      "id,updated_at,bank_name,account_name,account_number,branch,swift_code,instructions",
     )
     .eq("is_active", true)
     .maybeSingle();
+  if (error) throw error;
   return data ?? null;
 }
 
@@ -32,7 +33,15 @@ export async function getMaturityEmailSettings(db: Reader) {
 
 /** Everything the settings page shows. */
 export async function getAdminSettings(db: Reader) {
-  const bankInstructions = await getActiveBankInstructions(db);
+  const row = await getActiveBankInstructions(db);
+  const bankInstructions = row && {
+    bank_name: row.bank_name,
+    account_name: row.account_name,
+    account_number: row.account_number,
+    branch: row.branch,
+    swift_code: row.swift_code,
+    instructions: row.instructions,
+  };
   const maturityEmailSettings = await getMaturityEmailSettings(db);
   return { bankInstructions, maturityEmailSettings };
 }

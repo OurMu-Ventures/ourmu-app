@@ -4,6 +4,7 @@ import type { z } from "zod";
 import { cycleActualReturnUgx } from "@/lib/actual-returns";
 import type { AdminCtx, InvestorCtx } from "@/lib/commands/context";
 import { fail, ok, type CommandResult } from "@/lib/commands/result";
+import type { Database, Json } from "@/lib/database.types";
 import { publicError, toBytea } from "@/lib/db";
 import { effectiveInvestmentLimit } from "@/lib/investment-limits";
 import { canChooseMaturity } from "@/lib/investments";
@@ -99,7 +100,14 @@ export function involvesReinvestment(choice: string) {
 export async function submitMaturityInstruction(
   ctx: InvestorCtx,
   input: MaturityChoiceInput,
+  expectedState?: Json,
 ): Promise<CommandResult<{ instructionId: string | null }>> {
+  if (
+    ctx.channel === "mcp" &&
+    involvesReinvestment(input.choice) &&
+    !expectedState
+  )
+    return fail("confirmation_required", "Confirm the maturity choice again.");
   const admin = ctx.db;
   const { data: investment } = await admin
     .from("investments")
@@ -148,6 +156,7 @@ export async function submitMaturityInstruction(
   const evidence = await ctx.evidence();
 
   let payoutDestinationId: string | null = null;
+  let newDestination: Json | undefined;
   if (involvesPayout(input.choice)) {
     if (input.destinationConfirmed !== "yes")
       return fail(
@@ -212,29 +221,34 @@ export async function submitMaturityInstruction(
           );
         payoutDestinationId = existing.id;
       } else {
-        const { data: destination, error: destinationError } = await admin
-          .from("payout_destinations")
-          .insert({
-            investor_id: ctx.userId,
-            channel: input.channel,
-            provider_label: input.providerLabel,
-            account_name: input.accountName,
-            account_ref_ciphertext: toBytea(envelope.ciphertext),
-            account_ref_iv: toBytea(envelope.iv),
-            account_ref_auth_tag: toBytea(envelope.authTag),
-            account_ref_fingerprint: toBytea(envelope.fingerprint),
-            account_last_four: envelope.lastFour,
-            key_version: envelope.keyVersion,
-            is_active: true,
-          })
-          .select("id")
-          .single();
-        if (destinationError || !destination)
-          return fail(
-            "destination_not_saved",
-            "The payout destination could not be saved.",
-          );
-        payoutDestinationId = destination.id;
+        const destinationInput = {
+          investor_id: ctx.userId,
+          channel: input.channel,
+          provider_label: input.providerLabel,
+          account_name: input.accountName,
+          account_ref_ciphertext: toBytea(envelope.ciphertext),
+          account_ref_iv: toBytea(envelope.iv),
+          account_ref_auth_tag: toBytea(envelope.authTag),
+          account_ref_fingerprint: toBytea(envelope.fingerprint),
+          account_last_four: envelope.lastFour,
+          key_version: envelope.keyVersion,
+          is_active: true,
+        };
+        if (expectedState) {
+          newDestination = destinationInput;
+        } else {
+          const { data: destination, error: destinationError } = await admin
+            .from("payout_destinations")
+            .insert(destinationInput)
+            .select("id")
+            .single();
+          if (destinationError || !destination)
+            return fail(
+              "destination_not_saved",
+              "The payout destination could not be saved.",
+            );
+          payoutDestinationId = destination.id;
+        }
       }
     }
   }
@@ -260,29 +274,42 @@ export async function submitMaturityInstruction(
   // marks these uuid params as required strings, hence the narrow cast.
   // The server resolves the reinvestment cycle open at submission time and
   // treats the submitted identifiers as evidence of the displayed terms.
-  const { data, error } = await admin.rpc("submit_maturity_instruction", {
-    p_investor_id: ctx.userId,
-    p_investment_id: input.investmentId,
-    p_choice: input.choice,
-    p_custom_split: input.choice === "withdraw_roi_reinvest_principal",
-    p_requested_withdrawal_ugx: (input.choice ===
-    "withdraw_roi_reinvest_principal"
-      ? Number(input.requestedWithdrawalUgx)
-      : null) as unknown as number,
-    p_target_cycle_id: targetCycleId as unknown as string,
-    p_payout_destination_id: payoutDestinationId as unknown as string,
-    p_agreement_accepted: input.agreementAccepted === "yes",
-    p_destination_confirmed: input.destinationConfirmed === "yes",
-    p_request_id: ctx.newRequestId(),
-    p_user_agent: evidence.userAgent,
-    p_ip_fingerprint: evidence.ipFingerprint,
-    p_expected_agreement_version_id: (involvesReinvestment(input.choice)
-      ? input.expectedAgreementVersionId
-      : null) as unknown as string,
-    p_expected_amount_basis: input.expectedReturnBasis,
-    p_expected_actual_return_bps: (input.expectedActualReturnBps ??
-      null) as unknown as number,
-  });
+  const args: Database["public"]["Functions"]["submit_maturity_instruction"]["Args"] =
+    {
+      p_investor_id: ctx.userId,
+      p_investment_id: input.investmentId,
+      p_choice: input.choice,
+      p_custom_split: input.choice === "withdraw_roi_reinvest_principal",
+      p_requested_withdrawal_ugx: (input.choice ===
+      "withdraw_roi_reinvest_principal"
+        ? Number(input.requestedWithdrawalUgx)
+        : null) as unknown as number,
+      p_target_cycle_id: targetCycleId as unknown as string,
+      p_payout_destination_id: payoutDestinationId as unknown as string,
+      p_agreement_accepted: input.agreementAccepted === "yes",
+      p_destination_confirmed: input.destinationConfirmed === "yes",
+      p_request_id: ctx.newRequestId(),
+      p_user_agent: evidence.userAgent,
+      p_ip_fingerprint: evidence.ipFingerprint,
+      p_expected_agreement_version_id: (involvesReinvestment(input.choice)
+        ? input.expectedAgreementVersionId
+        : null) as unknown as string,
+      p_expected_amount_basis: input.expectedReturnBasis,
+      p_expected_actual_return_bps: (input.expectedActualReturnBps ??
+        null) as unknown as number,
+    };
+  const { data, error } = expectedState
+    ? await admin.rpc("submit_confirmed_maturity_instruction", {
+        ...args,
+        p_expected_instruction: expectedState,
+        ...(newDestination ? { p_new_destination: newDestination } : {}),
+      })
+    : await admin.rpc("submit_maturity_instruction", args);
+  if (error?.code === "40001" && expectedState)
+    return fail(
+      "maturity_choice_changed",
+      "The maturity choice changed. Review the latest choice and request a new confirmation code.",
+    );
   if (error)
     return fail(
       "maturity_choice_not_saved",

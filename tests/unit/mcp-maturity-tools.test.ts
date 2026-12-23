@@ -211,9 +211,10 @@ function partnerDb(state: PartnerState) {
         return { data: state.investment, error: null };
       case "maturity_instructions":
         return {
-          data: selectOf(query).includes("revision_count")
-            ? state.revision
-            : state.instruction,
+          data:
+            state.instruction || state.revision
+              ? { ...state.instruction, ...state.revision }
+              : null,
           error: null,
         };
       case "payout_destinations":
@@ -404,20 +405,31 @@ describe("partner_submit_maturity_choice", () => {
     });
   });
 
-  it("runs the shared command", async () => {
+  it("passes the confirmed absence of a prior choice to the guarded command", async () => {
     const { db, rpcs } = partnerDb(partnerState());
-    const result = await run(
-      "partner_submit_maturity_choice",
+    const reviewed = await preview(partnerState(), reinvestAll);
+    if (!reviewed.ok) throw new Error(reviewed.message);
+    const result = await tool().handler(
       testContext("partner", { db, requestIds: ["call-request"] }),
-      reinvestAll,
+      maturityChoiceInput.parse(reinvestAll),
+      {
+        ...call(tool().meta.name),
+        confirmed: true,
+        confirmedState: reviewed.data.expectedState,
+      },
     );
     expect(result).toMatchObject({
       ok: true,
       data: { instructionId: INSTRUCTION },
     });
     expect(rpcs[0]).toMatchObject({
-      rpc: "submit_maturity_instruction",
+      rpc: "submit_confirmed_maturity_instruction",
       args: {
+        p_expected_instruction: {
+          id: null,
+          revision_count: null,
+          updated_at: null,
+        },
         p_investor_id: PARTNER_ID,
         p_request_id: "call-request",
         p_user_agent: "mcp/Test Agent test-client/1.0",

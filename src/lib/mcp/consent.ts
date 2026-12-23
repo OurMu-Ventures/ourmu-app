@@ -193,13 +193,12 @@ export function decideConsent(input: ConsentInput): ConsentDecision {
     grant.grant.clientId === authorization.clientId;
   // An app may register several redirect addresses, and Supabase Auth remembers
   // consent per app, not per address. Without a screen the code may only go
-  // where the person already agreed to send it: the host recorded with the
-  // grant, and only while that host is a recognised one. Any other address is
+  // where the person already agreed to send it: the exact redirect URI,
+  // and only while its host is recognised. Any other address is
   // shown again, with the warning when it is not recognised.
   const sameAddress =
     request.target.trusted &&
-    request.target.host !== null &&
-    grant.grant?.redirectHost === request.target.host;
+    grant.grant?.redirectUri === authorization.redirectUri;
   if (live && sameAddress && (!isAdmin || grant.grant?.mfaFresh === true)) {
     return { kind: "continue", ...request };
   }

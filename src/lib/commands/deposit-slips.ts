@@ -115,7 +115,9 @@ const reserveFailures: [string, string][] = [
  */
 export async function reserveDepositSlip(
   ctx: InvestorCtx,
-  input: ReserveDepositSlipInput | { investmentId: string; mime: string; bytes: number },
+  input:
+    | ReserveDepositSlipInput
+    | { investmentId: string; mime: string; bytes: number },
   scope: ReservationScope = OWN,
 ): Promise<CommandResult<{ slip: DepositSlip }>> {
   const db = ctx.db as unknown as SlipDb;
@@ -178,9 +180,12 @@ export async function finalizeDepositSlip(
     .eq("id", input.slipId)
     .eq("investment_id", input.investmentId)
     .eq("investor_id", ctx.userId)
-    .eq("state", "uploading")
     .single();
-  if (!d) return fail("upload_unavailable", "Upload unavailable.");
+  const attached = ok("Deposit slip attached.", { slipId: input.slipId });
+  if (d?.state === "ready" && Date.parse(d.expires_at) > Date.now())
+    return attached;
+  if (d?.state !== "uploading")
+    return fail("upload_unavailable", "Upload unavailable.");
   try {
     const { data: file, error } = await db.storage
       .from("deposit-slips")
@@ -197,10 +202,13 @@ export async function finalizeDepositSlip(
     await db
       .from("deposit_slips")
       .update({ state: "deleting" })
-      .eq("id", input.slipId);
+      .eq("id", input.slipId)
+      .eq("investment_id", input.investmentId)
+      .eq("investor_id", ctx.userId)
+      .eq("state", "uploading");
     return NOT_SAVED;
   }
-  return ok("Deposit slip attached.", { slipId: input.slipId });
+  return attached;
 }
 
 /**
@@ -293,7 +301,8 @@ export async function reserveDepositSlipUpload(
       .from("deposit_slips")
       .update({ state: "deleting" })
       .eq("id", slip.id)
-      .eq("investor_id", ctx.userId);
+      .eq("investor_id", ctx.userId)
+      .eq("state", "uploading");
     return fail(
       "uploads_unavailable",
       "Uploads are temporarily unavailable. Investment processing continues.",

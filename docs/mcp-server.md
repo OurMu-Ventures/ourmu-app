@@ -26,7 +26,7 @@ These follow from the decision that an agent may do everything its account holde
 ## What limits the damage
 
 - **The token works only at `/api/mcp`.** The database refuses every request that carries an agent token, for every table and for file storage. A stolen token cannot read or change data directly, even before it expires.
-- **Every request is checked again:** the token's signature and expiry, that it was issued to an app (a browser session's token is refused), that Supabase Auth still knows the session, that the account is active, and that the portal's own approval for that account and app is still in place.
+- **Every request is checked again:** the token's signature and expiry, that it was issued to an app (a browser session's token is refused), that Supabase Auth still knows the session, that the account is active, and that this session came from a portal-approved OAuth authorization for this MCP endpoint and the current account grant.
 - **Rate limits** stop runaway loops (see "Limits").
 - **Every call is recorded** with who, which app, which tool and how it ended. Audit events made by an agent are marked "Agent · app name" on Admin → Audit.
 - **Two switches and a revoke button** stop everything at once (see "Stopping an agent").
@@ -38,9 +38,10 @@ Do the steps in this order. The database change must be in place before the appl
 
 ### 1. Database first
 
-1. Run `supabase db push --dry-run`, check that it lists `20261223140000_mcp_server.sql` and `20261223141000_mcp_consent_lookup.sql`, then run `supabase db push`. Apply both together.
-2. The migrations add private tables and server-only functions, and one rule on every table and on file storage that refuses agent tokens. They do not change what the portal does for browsers. Agent access stays off: the database switch starts off.
-3. The application can be deployed before or after this as long as `MCP_ENABLED` is not `true` yet.
+1. In a hosted test project, confirm the migration owner can read `auth.oauth_authorizations`, reference `auth.sessions`, and create triggers on both tables. The session binding relies on Supabase Auth inserting the session and consuming the authorization in the same transaction. It was verified locally with GoTrue v2.199.0. A provider version that does not emit both events in the same transaction cannot open MCP sessions.
+2. Run `supabase db push --dry-run`, check that it lists `20261223140000_mcp_server.sql`, `20261223141000_mcp_consent_lookup.sql`, and `20261223142000_mcp_write_consistency.sql`, then run `supabase db push`. Apply them together.
+3. The migrations add private tables and server-only functions, and one rule on every table and on file storage that refuses agent tokens. They do not change what the portal does for browsers. Agent access stays off: the database switch starts off.
+4. The application can be deployed before or after this as long as `MCP_ENABLED` is not `true` yet.
 
 ### 2. Supabase Auth settings (dashboard)
 
@@ -59,17 +60,17 @@ Change these in the Supabase dashboard of the production project. Do not use `su
 
    `{"status": "not_found"}` is the right answer. `{"status": "unavailable"}` means the function cannot read Supabase Auth's OAuth tables on this project; the consent screen will then refuse every request (nothing is approved by mistake). Do not go further until this is resolved. This check has only been run on a local stack so far.
 
-7. Check that the portal can see and end an app's sessions on the hosted database. In the SQL editor run:
+7. Verify the two exchange hooks are installed and that the migration owner can delete revoked sessions.
 
    ```sql
-   select has_table_privilege('postgres', 'auth.sessions', 'select') as can_read,
-          has_table_privilege('postgres', 'auth.sessions', 'delete') as can_end,
-          exists (select 1 from information_schema.columns
-                  where table_schema = 'auth' and table_name = 'sessions'
-                    and column_name = 'oauth_client_id') as has_client_column;
+   select tgrelid::regclass as auth_table, tgname, tgenabled
+   from pg_trigger
+   where tgname in ('mcp_capture_oauth_session', 'mcp_bind_oauth_session');
+
+   select has_table_privilege(current_user, 'auth.sessions', 'delete') as can_end;
    ```
 
-   All three must be `true`. Without `can_read` or `has_client_column` every agent call answers 503 ("Sign-in could not be checked"): the portal refuses a token whose session it cannot check. Without `can_end` revoking still stops the app at once and its old tokens stay refused, but its sessions are left behind at Supabase Auth (the `mcp_grant.revoked` audit event then shows `sessions_ended: null`). This check has only been run on a local stack so far.
+   Run the preview OAuth flow through authorization, token exchange, a tool call, and revocation. The OAuth request must specify the exact MCP endpoint as its `resource`. If session deletion is unavailable, revocation still invalidates the MCP binding. The audit event then records `sessions_ended: null`.
 
 ### 3. Vercel environment variables
 
@@ -105,7 +106,7 @@ What the consent screen does:
 - It shows where the app will send them afterwards (the host), then the name the app gave itself, and says plainly that the app will be able to do everything they can.
 - **Administrators** must already have passed two-factor and must type a fresh authenticator code to approve. They cannot approve an app from a host that is not on the trusted list.
 - **Deny** tells the app "no"; nothing is recorded.
-- Connecting the same app again while its approval is still in place continues without asking, but only when the app will send the person back to the same trusted host they approved. An app asking to be sent anywhere else is shown the screen again (with the "unrecognised app" warning if the host is not on the trusted list), and an untrusted host is asked about every time.
+- Connecting the same app again while its approval is still in place continues without asking, but only when the app will send the person back to the exact same redirect URL they approved on a trusted host. An app asking to be sent anywhere else is shown the screen again (with the "unrecognised app" warning if the host is not on the trusted list), and an untrusted host is asked about every time.
 
 No real AI app has been connected yet: testing so far used a script that plays the app's part (see "Smoke test"). Connect each app to a preview deployment before telling partners about it.
 
@@ -161,7 +162,7 @@ Hosting limits: a call may run for 60 seconds, and a request may be 4 MiB.
 - **An administrator, for anyone:** Admin → Settings → Agent access → **Revoke** next to the app.
 - **Everyone at once:** on the same card, type `REVOKE ALL` and press **Revoke all agent access**. Every person must approve their app again.
 
-Revoking takes effect on the next call. It also ends the app's sessions at Supabase Auth for that account, so its tokens can no longer be renewed. If the person later approves the same app again, only tokens issued by the new approval work: a token from before the revocation stays refused. The token also cannot be used against the database directly, before or after.
+Revoking takes effect on the next call. It also ends the app's sessions at Supabase Auth for that account, so its tokens can no longer be renewed. If the person later approves the same app again, only tokens issued by the new approval work: tokens issued before revocation and codes held over from the previous approval stay refused. The token also cannot be used against the database directly, before or after.
 
 ### Emergency procedure
 
@@ -214,7 +215,8 @@ Each run creates three accounts and uses two of the six daily confirmation email
 | ------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------- |
 | The app says the server was not found (404)                  | `MCP_ENABLED` is not `true` on that deployment.                                                                                                     |
 | The app keeps asking to sign in (401)                        | The portal has no approval for this account and app, it was revoked, or the token is from before the current approval. Connect again and approve.   |
-| Every agent call answers 503                                 | The portal cannot read Supabase Auth's sessions (step 2.7), or the database is unreachable. The server log has `mcp.auth.grant_lookup_failed`.      |
+| An OAuth token is refused after a successful connection      | Verify both exchange hooks (step 2.7), the exact resource URL, and the hosted Auth version’s exchange behavior. |
+| Every agent call answers 503                                 | Check database availability and the server log for `mcp.auth.grant_lookup_failed`. |
 | "Agent access is switched off" (403)                         | The administrators' switch is off.                                                                                                                  |
 | Administrator tools answer `mfa_stale`                       | The administrator's approval of the app is older than `MCP_ADMIN_GRANT_MAX_AGE_DAYS`. Connect the app again and approve with an authenticator code. |
 | The consent screen says the request expired                  | Requests last 10 minutes. Start the connection again from the AI app.                                                                               |

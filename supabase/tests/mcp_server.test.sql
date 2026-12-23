@@ -72,7 +72,7 @@ select is_empty($$select table_name, grantee from information_schema.role_table_
   'no API role can touch the agent tables directly');
 select function_privs_are('public', 'mcp_get_settings', array[]::text[], 'service_role', array['EXECUTE'], 'service role reads settings');
 select function_privs_are('public', 'mcp_set_settings', array['uuid','boolean','boolean','uuid'], 'service_role', array['EXECUTE'], 'service role sets settings');
-select function_privs_are('public', 'mcp_resolve_grant', array['uuid','uuid','integer','uuid'], 'service_role', array['EXECUTE'], 'service role resolves grants');
+select function_privs_are('public', 'mcp_resolve_grant', array['uuid','uuid','integer','uuid','text'], 'service_role', array['EXECUTE'], 'service role resolves grants');
 select function_privs_are('public', 'mcp_upsert_grant', array['uuid','uuid','text','text','boolean','uuid'], 'service_role', array['EXECUTE'], 'service role records grants');
 select function_privs_are('public', 'mcp_revoke_grants', array['uuid','boolean','uuid','uuid','text','uuid'], 'service_role', array['EXECUTE'], 'service role revokes grants');
 select function_privs_are('public', 'mcp_list_grants', array['uuid','boolean'], 'service_role', array['EXECUTE'], 'service role lists grants');
@@ -87,12 +87,15 @@ select function_privs_are('public', 'mcp_release_confirmation', array['uuid','uu
 select function_privs_are('public', 'mcp_prune', array['integer'], 'service_role', array['EXECUTE'], 'service role prunes');
 -- From 20261223141000_mcp_consent_lookup.sql; its behaviour is in mcp_consent_lookup.test.sql.
 select function_privs_are('public', 'mcp_authorization_client', array['text','uuid'], 'service_role', array['EXECUTE'], 'service role looks up a consent request');
+select function_privs_are('public', 'mcp_record_oauth_approval',
+  array['text','uuid','uuid','text','text','text','text','boolean','boolean','integer','uuid'],
+  'service_role', array['EXECUTE'], 'service role records an OAuth authorization');
 select is_empty($$select routine_name, grantee from information_schema.role_routine_grants
   where routine_schema in ('public', 'private') and routine_name like 'mcp\_%'
     and grantee in ('PUBLIC', 'anon', 'authenticated')$$,
   'browser roles cannot execute any agent function');
 select is((select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-  where n.nspname = 'public' and p.proname like 'mcp\_%'), 16::bigint, 'every public agent function is covered above');
+  where n.nspname = 'public' and p.proname like 'mcp\_%'), 17::bigint, 'every public agent function is covered above');
 
 -- ---------------------------------------------------------------------------
 -- OAuth client tokens are refused by the database
@@ -215,6 +218,26 @@ select lives_ok($$select public.mcp_upsert_grant(pg_temp.admin(), pg_temp.client
 select lives_ok($$select public.mcp_upsert_grant(u, pg_temp.client(), 'Test Client', 'claude.ai', false, gen_random_uuid())
   from unnest(array[pg_temp.other(), pg_temp.codes(), pg_temp.budget()]) u$$, 'other partners approve the same client');
 
+create function pg_temp.activate_bank(p_name text, p_expected jsonb default null)
+returns uuid language sql as $$
+  select public.activate_bank_instructions(pg_temp.admin(), p_name, 'Test account', '001',
+    null, null, 'Test instructions', gen_random_uuid(), p_expected, '{"channel":"mcp"}');
+$$;
+set local role service_role;
+select lives_ok($$select pg_temp.activate_bank('Bank A')$$, 'bank activation succeeds');
+create temp table bank_snapshot as select jsonb_build_object('id', id, 'updated_at', updated_at) as expected
+from public.bank_instructions where is_active;
+select lives_ok($$select pg_temp.activate_bank('Bank B')$$, 'a newer bank activation succeeds');
+select throws_ok($$select pg_temp.activate_bank('Stale bank', (select expected from bank_snapshot))$$,
+  '40001', 'bank instructions changed', 'a stale confirmation cannot overwrite a newer bank activation');
+select throws_ok($$select pg_temp.activate_bank(null)$$, '23502', null,
+  'a failed bank insert rolls back deactivation of the previous row');
+select is((select bank_name from public.bank_instructions where is_active), 'Bank B',
+  'the newest instructions remain active');
+select is((select count(*) from public.audit_events a join public.bank_instructions b on b.id = a.entity_id
+  where a.action = 'bank_instructions.activated' and b.bank_name in ('Bank A', 'Bank B') and a.metadata->>'channel' = 'mcp'),
+  2::bigint, 'only successful bank activations are audited');
+reset role;
 select is(public.mcp_resolve_grant(pg_temp.partner(), pg_temp.client(), 30) ->> 'status', 'ok', 'an approved grant resolves');
 select is(public.mcp_resolve_grant(pg_temp.partner(), pg_temp.client(), 30) #>> '{profile,legal_name}', 'Agent Partner', 'the profile comes with the grant');
 select is(public.mcp_resolve_grant(pg_temp.partner(), pg_temp.client(), 30) #>> '{profile,role}', 'investor', 'the profile role comes from the table');
@@ -290,14 +313,16 @@ $$;
 create temp table mcp_session_fixtures as select pg_temp.session_fixtures() as ready;
 create function pg_temp.sessions_ready() returns boolean language sql as $$ select ready from mcp_session_fixtures $$;
 create function pg_temp.resolve_with(p_session uuid, p_client uuid default pg_temp.client2()) returns text language sql as
-  $$ select public.mcp_resolve_grant(pg_temp.partner(), p_client, 30, p_session) ->> 'status' $$;
+  $$ select public.mcp_resolve_grant(pg_temp.partner(), p_client, 30, p_session, 'https://portal.test/api/mcp') ->> 'status' $$;
 
 select has_column('private', 'mcp_grants', 'sessions_from', 'a grant records when its current approval began');
 select is(pg_temp.resolve_with('5e000000-0000-4000-8000-000000000001'), 'revoked',
   'a revoked grant is revoked whatever session asks');
 select lives_ok($$select public.mcp_upsert_grant(pg_temp.partner(), pg_temp.client2(), 'Again', 'claude.ai', false, gen_random_uuid())$$,
   'the partner approves the revoked app again');
-select is((select sessions_from from private.mcp_grants where user_id = pg_temp.partner() and client_id = pg_temp.client2()), now(),
+select ok((select sessions_from > revoked_at_before from private.mcp_grants
+  cross join (select now() as revoked_at_before) t
+  where user_id = pg_temp.partner() and client_id = pg_temp.client2()),
   'approving after a revocation starts a new approval period');
 select is(public.mcp_resolve_grant(pg_temp.partner(), pg_temp.client2(), 30) ->> 'status', 'ok',
   'without a session (the consent page) the grant is live again');
@@ -305,6 +330,42 @@ select is(public.mcp_resolve_grant(pg_temp.partner(), pg_temp.client2(), 30) ->>
 select case when pg_temp.sessions_ready() then
   is(pg_temp.resolve_with('5e000000-0000-4000-8000-000000000001'), 'session_ended',
     'a session from before the revocation is still refused after the app is approved again')
+  else skip('Auth session tables are not available here') end;
+select case when pg_temp.sessions_ready() then
+  is(pg_temp.resolve_with('5e000000-0000-4000-8000-000000000002'), 'session_ended',
+    'a fresh provider session with no portal-approved authorization is refused')
+  else skip('Auth session tables are not available here') end;
+
+-- Emulate the provider exchange transaction, separately from an unbound session.
+create function pg_temp.bind_session(p_authorization text, p_client uuid, p_session uuid)
+returns void language plpgsql as $$
+begin
+  insert into auth.oauth_authorizations (id, authorization_id, client_id, user_id, redirect_uri,
+    scope, resource, status, created_at, expires_at)
+  values (gen_random_uuid(), p_authorization, p_client, pg_temp.partner(), 'https://claude.ai/cb',
+    'email', 'https://portal.test/api/mcp', 'approved', clock_timestamp(), now() + interval '10 minutes');
+  if not public.mcp_record_oauth_approval(
+    p_authorization, pg_temp.partner(), p_client, 'Test Client', 'claude.ai',
+    'https://claude.ai/cb', 'https://portal.test/api/mcp', true, false, 30, gen_random_uuid()
+  ) then
+    raise exception 'could not record fixture approval';
+  end if;
+  delete from auth.sessions where id = p_session;
+  insert into auth.sessions (id, user_id, oauth_client_id, created_at, updated_at)
+  values (p_session, pg_temp.partner(), p_client, now(), now());
+  delete from auth.oauth_authorizations where authorization_id = p_authorization;
+end;
+$$;
+do $$ begin
+  if pg_temp.sessions_ready() then
+    perform pg_temp.bind_session('mcp-approved-fixture-002', pg_temp.client2(), '5e000000-0000-4000-8000-000000000002');
+    perform pg_temp.bind_session('mcp-approved-fixture-003', pg_temp.client(), '5e000000-0000-4000-8000-000000000003');
+  end if;
+end $$;
+select case when pg_temp.sessions_ready() then
+  is(public.mcp_resolve_grant(pg_temp.partner(), pg_temp.client2(), 30,
+    '5e000000-0000-4000-8000-000000000002', 'https://other.test/api/mcp') ->> 'status',
+    'session_ended', 'the session is refused on a different MCP resource')
   else skip('Auth session tables are not available here') end;
 select case when pg_temp.sessions_ready() then
   is(pg_temp.resolve_with('5e000000-0000-4000-8000-000000000002'), 'ok', 'a session of the new approval is accepted')

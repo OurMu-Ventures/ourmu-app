@@ -3,14 +3,21 @@ import "server-only";
 import { z } from "zod";
 
 import { getCurrentProfile } from "@/lib/auth";
+import { requestId } from "@/lib/db";
 import { getMcpEnv } from "@/lib/env";
 import {
   decideConsent,
   decideViewer,
   type AuthorizationLookup,
   type ConsentDecision,
+  type ConsentRequest,
 } from "@/lib/mcp/consent";
-import { McpStoreError, resolveGrant } from "@/lib/mcp/store";
+import { mcpResourceUrl } from "@/lib/mcp/metadata";
+import {
+  McpStoreError,
+  recordOAuthApproval,
+  resolveGrant,
+} from "@/lib/mcp/store";
 import type { GrantResolution } from "@/lib/mcp/types";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
@@ -24,6 +31,7 @@ const lookupSchema = z.discriminatedUnion("status", [
     client_id: z.uuid(),
     client_name: z.string().nullable(),
     redirect_uri: z.string().min(1),
+    resource: z.string().nullable(),
     scope: z.string(),
     state: z.string().nullable(),
     user_id: z.uuid().nullable(),
@@ -59,6 +67,7 @@ export async function lookupAuthorization(
     if (!parsed.success) return { status: "unavailable" };
     const row = parsed.data;
     if (row.status !== "pending") return row;
+    if (row.resource !== mcpResourceUrl()) return { status: "not_found" };
     return {
       status: "pending",
       clientId: row.client_id,
@@ -138,4 +147,26 @@ export async function loadConsentState(
     profile,
     supabase,
   };
+}
+
+/** Record the matching authorization before handing its code to the app. */
+export function saveAuthorizationApproval(
+  authorizationId: string,
+  userId: string,
+  request: ConsentRequest,
+  explicit: boolean,
+) {
+  return recordOAuthApproval({
+    authorizationId,
+    userId,
+    clientId: request.authorization.clientId,
+    clientName: request.authorization.clientName,
+    redirectHost: request.target.host,
+    redirectUri: request.authorization.redirectUri,
+    resource: mcpResourceUrl(),
+    explicit,
+    mfaVerified: explicit && request.isAdmin,
+    adminGrantMaxAgeDays: getMcpEnv().adminGrantMaxAgeDays,
+    requestId: requestId(),
+  });
 }

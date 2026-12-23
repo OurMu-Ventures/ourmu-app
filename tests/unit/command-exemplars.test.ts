@@ -137,44 +137,28 @@ describe("saveBankInstructions (Server Action)", () => {
   });
 
   it("retires the active instructions, activates the new ones and audits it", async () => {
-    const { db, queries } = recordingDb((query) =>
-      "table" in query && query.calls.some((item) => item.method === "insert")
-        ? { data: { id: "bank-2" }, error: null }
-        : { data: null, error: null },
-    );
+    const { db, rpcs } = recordingDb(() => ({ data: "bank-2", error: null }));
     useDb(db);
     expect(await saveBankInstructions(initial, form(fields))).toStrictEqual({
       ok: true,
       message: "Receiving bank instructions updated.",
     });
     expect(createAdminClient).toHaveBeenCalledTimes(1);
-    expect(queries[0].calls).toStrictEqual([
-      { method: "update", args: [{ is_active: false }] },
-      { method: "eq", args: ["is_active", true] },
-    ]);
-    expect(queries[1].calls[0]).toStrictEqual({
-      method: "insert",
-      args: [
-        {
-          bank_name: "New Bank",
-          account_name: "OURMU Ventures",
-          account_number: "222",
-          branch: null,
-          swift_code: "NEWBUGKA",
-          instructions: "Use your name as the reference.",
-          is_active: true,
-          created_by: "admin-1",
+    expect(rpcs).toStrictEqual([
+      {
+        rpc: "activate_bank_instructions",
+        args: {
+          p_admin_id: "admin-1",
+          p_bank_name: "New Bank",
+          p_account_name: "OURMU Ventures",
+          p_account_number: "222",
+          p_branch: null,
+          p_swift_code: "NEWBUGKA",
+          p_instructions: "Use your name as the reference.",
+          p_request_id: "request-1",
         },
-      ],
-    });
-    // Exactly the audit row the action wrote before: no agent marker on the web.
-    expect(audit).toHaveBeenCalledWith({
-      actorId: "admin-1",
-      action: "bank_instructions.activated",
-      entityType: "bank_instructions",
-      entityId: "bank-2",
-      requestId: "request-1",
-    });
+      },
+    ]);
     expect(revalidatePath).toHaveBeenCalledWith("/admin/settings");
   });
 
@@ -341,11 +325,8 @@ describe("standing terms (Server Actions)", () => {
 
 describe("commands called by an agent", () => {
   it("marks audit events with the channel and the client", async () => {
-    const { db } = recordingDb((query) =>
-      "table" in query && query.calls.some((item) => item.method === "insert")
-        ? { data: { id: "bank-2" }, error: null }
-        : { data: null, error: null },
-    );
+    const { db, rpcs } = recordingDb(() => ({ data: "bank-2", error: null }));
+    const expected = { id: UUID, updated_at: "2026-12-23T09:00:00Z" };
     const result = await saveBankInstructionsCommand(
       testContext("admin", { db, requestIds: ["call-request"] }),
       bankInstructionsInput.parse({
@@ -354,19 +335,23 @@ describe("commands called by an agent", () => {
         accountNumber: "222",
         instructions: "Reference: your name.",
       }),
+      expected,
     );
     expect(result).toMatchObject({
       ok: true,
       data: { bankInstructionsId: "bank-2" },
     });
-    expect(audit).toHaveBeenCalledWith({
-      actorId: ADMIN_ID,
-      action: "bank_instructions.activated",
-      entityType: "bank_instructions",
-      entityId: "bank-2",
-      requestId: "call-request",
-      metadata: { channel: "mcp", client_id: CLIENT_ID },
-    });
+    expect(rpcs).toMatchObject([
+      {
+        rpc: "activate_bank_instructions",
+        args: {
+          p_admin_id: ADMIN_ID,
+          p_request_id: "call-request",
+          p_expected: expected,
+          p_metadata: { channel: "mcp", client_id: CLIENT_ID },
+        },
+      },
+    ]);
     // The agent path never touches a cookie session or the web's id source.
     expect(createClient).not.toHaveBeenCalled();
     expect(requestId).not.toHaveBeenCalled();

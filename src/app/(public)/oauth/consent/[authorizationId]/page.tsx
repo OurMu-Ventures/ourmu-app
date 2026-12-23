@@ -4,7 +4,10 @@ import { notFound, redirect } from "next/navigation";
 
 import { AgentConsentForms } from "@/components/AgentConsent";
 import { getMcpEnv } from "@/lib/env";
-import { loadConsentState } from "@/lib/mcp/authorization";
+import {
+  loadConsentState,
+  saveAuthorizationApproval,
+} from "@/lib/mcp/authorization";
 import {
   consentPath,
   parseAuthorizationId,
@@ -101,7 +104,17 @@ export default async function ConsentPage({
     const details =
       await supabase?.auth.oauth.getAuthorizationDetails(authorizationId);
     if (!details || details.error || !details.data) return <StartAgain />;
-    if ("redirect_url" in details.data) redirect(details.data.redirect_url);
+    if ("redirect_url" in details.data) {
+      if (!profile) return <StartAgain />;
+      const recorded = await saveAuthorizationApproval(
+        authorizationId,
+        profile.id,
+        decision,
+        false,
+      ).catch(() => false);
+      if (!recorded) return <StartAgain />;
+      redirect(details.data.redirect_url);
+    }
     // Supabase wants a fresh answer after all: ask.
     request = decision;
     unrecognised = !decision.target.trusted;

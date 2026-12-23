@@ -402,9 +402,7 @@ describe("partner_reserve_investment", () => {
       HASH,
     ])
       expect(preview.data.summary).toContain(part);
-    expect(preview.data.revision).toBe(
-      `${CYCLE}:${AGREEMENT}:2026.2:${HASH}`,
-    );
+    expect(preview.data.revision).toBe(`${CYCLE}:${AGREEMENT}:2026.2:${HASH}`);
   });
 
   it("changes revision when the agreement text changes, so an old code is refused", async () => {
@@ -585,16 +583,16 @@ describe("reservation and activation commands", () => {
         p_request_id: REQUEST,
       },
     });
-    expect(vi.mocked(revalidatePath).mock.calls.map(([path]) => path)).toStrictEqual(
-      [
-        "/admin/activations",
-        "/admin/investments",
-        "/admin",
-        "/investments",
-        `/investments/${INVESTMENT}`,
-        "/dashboard",
-      ],
-    );
+    expect(
+      vi.mocked(revalidatePath).mock.calls.map(([path]) => path),
+    ).toStrictEqual([
+      "/admin/activations",
+      "/admin/investments",
+      "/admin",
+      "/investments",
+      `/investments/${INVESTMENT}`,
+      "/dashboard",
+    ]);
   });
 
   it("partner_move_investment links the move's own request id to the call", async () => {
@@ -1364,6 +1362,33 @@ describe("deposit slips", () => {
       method: "update",
       args: [{ state: "deleting" }],
     });
+    expect(filtersOf(discard)).toContainEqual(["eq", "state", "uploading"]);
+    expect(filtersOf(discard)).toContainEqual([
+      "eq",
+      "investor_id",
+      PARTNER_ID,
+    ]);
+  });
+
+  it("returns success for a retry after the slip is ready without reading the file again", async () => {
+    const { db, rpcs, stored } = fakeDb({
+      tables: {
+        investments: reservation,
+        deposit_slips: {
+          ...slip,
+          state: "ready",
+          expires_at: new Date(Date.now() + 60000).toISOString(),
+        },
+      },
+    });
+    const result = await toolNamed("partner_finalize_deposit_slip")!.handler(
+      testContext("partner", { db }),
+      { investmentId: INVESTMENT, slipId: SLIP },
+      call,
+    );
+    expect(result).toMatchObject({ ok: true, data: { slipId: SLIP } });
+    expect(rpcs).toStrictEqual([]);
+    expect(stored).toStrictEqual([]);
   });
 
   it("returns a one-time upload URL that cannot replace a stored file", async () => {

@@ -107,6 +107,7 @@ create table private.mcp_grants (
   redirect_host text check (redirect_host is null or length(redirect_host) between 1 and 255),
   approved_at timestamptz not null default now(),
   sessions_from timestamptz not null default now(),
+  redirect_uri text,
   mfa_verified_at timestamptz,
   revoked_at timestamptz,
   revoked_by uuid references public.profiles(id) on delete restrict,
@@ -306,34 +307,10 @@ begin
 end;
 $$;
 
--- When the Supabase Auth session of an agent's token began, or NULL when Auth
--- holds no such session for this user and OAuth client. Raises 55000 when the
--- Auth tables cannot be read: the caller must refuse, not guess.
-create function private.mcp_client_session_started_at(
-  p_session_id uuid, p_user_id uuid, p_client_id uuid
-) returns timestamptz
-language plpgsql stable security invoker set search_path = '' as $$
-declare
-  v_started_at timestamptz;
-begin
-  begin
-    execute 'select s.created_at from auth.sessions s '
-      'where s.id = $1 and s.user_id = $2 and s.oauth_client_id = $3'
-      into v_started_at using p_session_id, p_user_id, p_client_id;
-  exception
-    when undefined_table or undefined_column or undefined_object
-      or invalid_schema_name or insufficient_privilege then
-      raise exception using errcode = '55000', message = 'agent sessions cannot be read';
-  end;
-  return v_started_at;
-end;
-$$;
-
 revoke all on function private.mcp_limit(jsonb, text),
   private.mcp_confirmation_lock_seconds(uuid, timestamptz, integer, integer),
   private.mcp_refuse(uuid, uuid, timestamptz, text, integer),
-  private.mcp_end_client_sessions(uuid, uuid),
-  private.mcp_client_session_started_at(uuid, uuid, uuid) from public, anon, authenticated, service_role;
+  private.mcp_end_client_sessions(uuid, uuid) from public, anon, authenticated, service_role;
 
 -- ---------------------------------------------------------------------------
 -- 4. Settings (kill switch).
@@ -378,15 +355,12 @@ $$;
 -- says what is wrong, in this order: disabled, no_profile, inactive,
 -- no_grant, revoked, session_ended, ok.
 --
--- p_session_id is the token's session_id claim; the MCP endpoint always sends
--- it, the consent page (which has no agent token) leaves it NULL. With it, a
--- live grant resolves as `session_ended` unless Supabase Auth still holds
--- that session for this user and client and the session began at or after the
--- grant's sessions_from. So a token issued before a revocation stays refused
--- after the person approves the app again, even if its session could not be
--- deleted when the grant was revoked.
+-- The endpoint supplies both the token's session_id and its configured resource.
+-- The consent page omits both. A session must be bound to a portal-approved
+-- authorization for that resource and the current grant epoch.
 create function public.mcp_resolve_grant(
-  p_user_id uuid, p_client_id uuid, p_admin_grant_max_age_days integer, p_session_id uuid default null
+  p_user_id uuid, p_client_id uuid, p_admin_grant_max_age_days integer,
+  p_session_id uuid default null, p_resource text default null
 ) returns jsonb
 language plpgsql stable security definer set search_path = '' as $$
 declare
@@ -396,7 +370,6 @@ declare
   v_has_profile boolean;
   v_has_grant boolean;
   v_session_ok boolean := true;
-  v_session_started_at timestamptz;
 begin
   if p_user_id is null or p_client_id is null
     or p_admin_grant_max_age_days is null or p_admin_grant_max_age_days not between 1 and 3650 then
@@ -409,8 +382,8 @@ begin
   v_has_grant := found;
   if p_session_id is not null and v_enabled and v_has_profile and v_profile.access_status = 'active'
     and v_has_grant and v_grant.revoked_at is null then
-    v_session_started_at := private.mcp_client_session_started_at(p_session_id, p_user_id, p_client_id);
-    v_session_ok := coalesce(v_session_started_at >= v_grant.sessions_from, false);
+    v_session_ok := private.mcp_session_is_bound(
+      p_session_id, p_user_id, p_client_id, p_resource, v_grant.sessions_from);
   end if;
   return jsonb_build_object(
     'status', case
@@ -431,7 +404,7 @@ begin
       'onboarding_completed_at', v_profile.onboarding_completed_at) end,
     'grant', case when v_has_grant then jsonb_build_object(
       'id', v_grant.id, 'client_id', v_grant.client_id, 'client_name', v_grant.client_name,
-      'redirect_host', v_grant.redirect_host, 'approved_at', v_grant.approved_at,
+      'redirect_host', v_grant.redirect_host, 'redirect_uri', v_grant.redirect_uri, 'approved_at', v_grant.approved_at,
       'mfa_verified_at', v_grant.mfa_verified_at, 'revoked_at', v_grant.revoked_at,
       'last_used_at', v_grant.last_used_at,
       'mfa_fresh', coalesce(v_grant.revoked_at is null
@@ -477,11 +450,11 @@ begin
   end if;
   if v_name = '' then v_name := 'Unnamed app'; end if;
   insert into private.mcp_grants as g (user_id, client_id, client_name, redirect_host, approved_at, sessions_from, mfa_verified_at)
-  values (p_user_id, p_client_id, v_name, v_host, now(), now(), case when v_mfa then now() end)
+  values (p_user_id, p_client_id, v_name, v_host, now(), clock_timestamp(), case when v_mfa then now() end)
   on conflict (user_id, client_id) do update
     set client_name = excluded.client_name, redirect_host = excluded.redirect_host,
       approved_at = excluded.approved_at, mfa_verified_at = excluded.mfa_verified_at,
-      sessions_from = case when g.revoked_at is null then g.sessions_from else excluded.sessions_from end,
+      sessions_from = case when g.revoked_at is null then g.sessions_from else clock_timestamp() end,
       revoked_at = null, revoked_by = null, revoke_reason = null
   returning * into v_grant;
   insert into public.audit_events (actor_id, action, entity_type, entity_id, request_id, metadata)
@@ -521,7 +494,7 @@ begin
   end if;
   for v_grant in
     update private.mcp_grants g
-      set revoked_at = now(), revoked_by = p_actor_id, revoke_reason = v_reason
+      set revoked_at = clock_timestamp(), revoked_by = p_actor_id, revoke_reason = v_reason
       where g.revoked_at is null
         and (p_user_id is null or g.user_id = p_user_id)
         and (p_client_id is null or g.client_id = p_client_id)
@@ -1148,6 +1121,7 @@ begin
   if v_days not between 35 and 3650 then
     raise exception using errcode = '22023', message = 'retention must be between 35 and 3650 days';
   end if;
+  delete from private.mcp_oauth_approvals where expires_at <= now();
   delete from private.mcp_tool_calls where created_at < now() - make_interval(days => v_days);
   get diagnostics v_calls = row_count;
   delete from private.mcp_confirmations where created_at < now() - make_interval(days => v_days);
@@ -1162,7 +1136,7 @@ $$;
 revoke all on function
   public.mcp_get_settings(),
   public.mcp_set_settings(uuid, boolean, boolean, uuid),
-  public.mcp_resolve_grant(uuid, uuid, integer, uuid),
+  public.mcp_resolve_grant(uuid, uuid, integer, uuid, text),
   public.mcp_upsert_grant(uuid, uuid, text, text, boolean, uuid),
   public.mcp_revoke_grants(uuid, boolean, uuid, uuid, text, uuid),
   public.mcp_list_grants(uuid, boolean),
@@ -1179,7 +1153,7 @@ revoke all on function
 grant execute on function
   public.mcp_get_settings(),
   public.mcp_set_settings(uuid, boolean, boolean, uuid),
-  public.mcp_resolve_grant(uuid, uuid, integer, uuid),
+  public.mcp_resolve_grant(uuid, uuid, integer, uuid, text),
   public.mcp_upsert_grant(uuid, uuid, text, text, boolean, uuid),
   public.mcp_revoke_grants(uuid, boolean, uuid, uuid, text, uuid),
   public.mcp_list_grants(uuid, boolean),

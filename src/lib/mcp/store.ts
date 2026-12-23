@@ -138,6 +138,7 @@ const grantSchema = z.object({
   client_id: z.string(),
   client_name: z.string(),
   redirect_host: z.string().nullable(),
+  redirect_uri: z.string().nullable().optional(),
   approved_at: timestamp,
   mfa_verified_at: nullableTimestamp,
 });
@@ -148,6 +149,9 @@ function toGrant(row: z.infer<typeof grantSchema>): McpGrant {
     clientId: row.client_id,
     clientName: row.client_name,
     redirectHost: row.redirect_host,
+    ...(row.redirect_uri === undefined
+      ? {}
+      : { redirectUri: row.redirect_uri }),
     approvedAt: row.approved_at,
     mfaVerifiedAt: row.mfa_verified_at,
   };
@@ -186,11 +190,9 @@ const resolutionSchema = z
  * consent page.
  *
  * `sessionId` is the token's `session_id` claim. The MCP endpoint must pass
- * it: the grant then resolves as `session_ended` unless Supabase Auth still
- * holds that session for this user and client and it began after the current
- * approval, so a token from before a revocation is never revived by a new
- * approval. The consent page has no agent token and leaves it out. Throws
- * McpStoreError 55000 when the Auth sessions cannot be read.
+ * and the resource. The grant resolves as `session_ended` unless the session
+ * was bound to a portal-approved authorization for that resource and grant
+ * epoch. The consent page has no agent token and leaves both out.
  */
 export async function resolveGrant(
   input: {
@@ -198,6 +200,7 @@ export async function resolveGrant(
     clientId: string;
     adminGrantMaxAgeDays: number;
     sessionId?: string;
+    resource?: string;
   },
   signal?: AbortSignal,
 ): Promise<GrantResolution> {
@@ -206,36 +209,39 @@ export async function resolveGrant(
     p_client_id: input.clientId,
     p_admin_grant_max_age_days: input.adminGrantMaxAgeDays,
     ...(input.sessionId ? { p_session_id: input.sessionId } : {}),
+    ...(input.resource ? { p_resource: input.resource } : {}),
   });
   return unwrap("mcp_resolve_grant", result, resolutionSchema);
 }
 
-/**
- * Record that the user approved the client. Call only after Supabase approved
- * the authorization. Throws McpStoreError when agent access is off (55000),
- * the account is not active, or an administrator did not verify two-factor
- * (42501).
- */
-export async function upsertGrant(
-  input: {
-    userId: string;
-    clientId: string;
-    clientName: string | null;
-    redirectHost: string | null;
-    mfaVerified: boolean;
-    requestId: string;
-  },
-  signal?: AbortSignal,
-): Promise<McpGrant> {
-  const result = await createAdminClient(signal).rpc("mcp_upsert_grant", {
+/** Record the exact authorization that was approved before returning its code. */
+export async function recordOAuthApproval(input: {
+  authorizationId: string;
+  userId: string;
+  clientId: string;
+  clientName: string | null;
+  redirectHost: string | null;
+  redirectUri: string;
+  resource: string;
+  explicit: boolean;
+  mfaVerified: boolean;
+  adminGrantMaxAgeDays: number;
+  requestId: string;
+}): Promise<boolean> {
+  const result = await createAdminClient().rpc("mcp_record_oauth_approval", {
+    p_authorization_id: input.authorizationId,
     p_user_id: input.userId,
     p_client_id: input.clientId,
     p_client_name: orNull(input.clientName),
     p_redirect_host: orNull(input.redirectHost),
+    p_redirect_uri: input.redirectUri,
+    p_resource: input.resource,
+    p_explicit: input.explicit,
     p_mfa_verified: input.mfaVerified,
+    p_admin_grant_max_age_days: input.adminGrantMaxAgeDays,
     p_request_id: input.requestId,
   });
-  return unwrap("mcp_upsert_grant", result, grantSchema.transform(toGrant));
+  return unwrap("mcp_record_oauth_approval", result, z.boolean());
 }
 
 /**
@@ -497,7 +503,11 @@ const callListSchema = z.array(
  * idempotency keys are returned.
  */
 export async function recentCalls(
-  input: { userId?: string | null; limit?: number; before?: string | null } = {},
+  input: {
+    userId?: string | null;
+    limit?: number;
+    before?: string | null;
+  } = {},
   signal?: AbortSignal,
 ): Promise<McpCallListItem[]> {
   const result = await createAdminClient(signal).rpc("mcp_recent_calls", {

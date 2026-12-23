@@ -84,6 +84,7 @@ select pg_temp.investment('13','04',2000000,'matured');
 select pg_temp.investment('14','04',750000,'matured');
 select pg_temp.investment('16','04',125001,'matured');
 select pg_temp.investment('17','04',1000000,'matured');
+select pg_temp.investment('19','04',1000000,'matured');
 insert into public.investments(id,investor_id,cycle_id,unit_price_ugx,principal_ugx,projected_return_bps,projected_return_ugx,projected_value_ugx,maturity_date,status,record_origin,payout_basis,reported_return_ugx,reported_payout_ugx,activated_at,matured_at)
 select pg_temp.i('15'),'ca000000-0000-4000-8000-000000000002',pg_temp.c('04'),125000,4000000,3000,1200000,5200000,maturity_date,'matured','portal','reported_paid',1200000,5200000,now()-interval '200 days',now()-interval '10 days'
 from public.investment_cycles where id=pg_temp.c('04');
@@ -174,6 +175,34 @@ $$;
 create function pg_temp.fulfill(p_source text,p_roi numeric default null) returns jsonb language sql as $$
  select public.fulfill_maturity_instruction('ca000000-0000-4000-8000-000000000001',pg_temp.mi(p_source),p_roi,'ACTUAL-REF','FULFILL',true,gen_random_uuid(),true);
 $$;
+
+-- The MCP write checks the previewed instruction under the same lock as the web write.
+create function pg_temp.confirmed_choice(p_expected jsonb) returns uuid language sql as $$
+  select public.submit_confirmed_maturity_instruction(
+    'ca000000-0000-4000-8000-000000000002', pg_temp.i('19'), 'reinvest_all', pg_temp.c('01'),
+    null, true, false, gen_random_uuid(), 'test-agent', '\x05', p_expected,
+    p_expected_agreement_version_id => 'ca000000-0000-4000-8000-000000000010',
+    p_expected_amount_basis => 'projected');
+$$;
+create temp table confirmed_choice_snapshot (expected jsonb);
+insert into confirmed_choice_snapshot values ('{"id":null,"revision_count":null,"updated_at":null}');
+select lives_ok($$select pg_temp.confirmed_choice((select expected from confirmed_choice_snapshot))$$,
+  'an approved first instruction succeeds when none is recorded');
+select throws_ok($$select pg_temp.confirmed_choice((select expected from confirmed_choice_snapshot))$$,
+  '40001', 'maturity choice changed', 'a code for no prior instruction cannot replace an intervening choice');
+update confirmed_choice_snapshot set expected = (
+  select jsonb_build_object('id', id, 'revision_count', revision_count, 'updated_at', updated_at)
+  from public.maturity_instructions where investment_id = pg_temp.i('19')
+);
+select lives_ok($$select pg_temp.submit('19','withdraw_all')$$, 'a newer browser withdrawal is recorded');
+select throws_ok($$select pg_temp.confirmed_choice((select expected from confirmed_choice_snapshot))$$,
+  '40001', 'maturity choice changed', 'a code for an older revision cannot replace the newer withdrawal');
+select is((select choice::text from public.maturity_instructions where investment_id = pg_temp.i('19')),
+  'withdraw_all', 'the newer withdrawal remains the current choice');
+delete from public.maturity_instructions where investment_id = pg_temp.i('19');
+reset role;
+delete from public.investments where id = pg_temp.i('19');
+set local role service_role;
 
 select lives_ok($$select pg_temp.submit('12','withdraw_all')$$,'choice before the rate uses the projection');
 select is((select amount_basis||':'||projected_payout_ugx::numeric(28,2) from public.maturity_instructions where id=pg_temp.mi('12')),'projected:1625000.00','projection basis stored explicitly');

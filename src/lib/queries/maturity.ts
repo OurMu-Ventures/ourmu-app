@@ -31,14 +31,15 @@ export async function getMaturityChoiceRevision(
   investorId: string,
   investmentId: string,
 ) {
-  const { data } = await db
+  const { data, error } = await db
     .from("maturity_instructions")
     .select(
-      "id,status,choice,requested_withdrawal_ugx,payout_destination_id,target_cycle_id,target_agreement_version_id,revision_count,updated_at",
+      "id,status,choice,requested_withdrawal_ugx,payout_destination_id,target_cycle_id,target_agreement_version_id,projected_payout_ugx,projected_reinvest_ugx,revision_count,updated_at",
     )
     .eq("investment_id", investmentId)
     .eq("investor_id", investorId)
     .maybeSingle();
+  if (error) throw error;
   return data ?? null;
 }
 

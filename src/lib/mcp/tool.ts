@@ -631,6 +631,7 @@ export async function runTool(
       if (!claim.ok) return finish(claim.result, { rejected: true });
       claimedConfirmationId = claim.confirmationId;
       call.confirmed = true;
+      call.confirmedState = preview.data.expectedState;
     }
 
     // 4. The command or query.

@@ -295,7 +295,11 @@ async function registerClient(name) {
   return json.client_id;
 }
 
-async function startAuthorization(clientId, redirectUri = REDIRECT) {
+async function startAuthorization(
+  clientId,
+  redirectUri = REDIRECT,
+  resource = MCP,
+) {
   const verifier = crypto.randomBytes(32).toString("base64url");
   const state = crypto.randomBytes(8).toString("hex");
   const query = new URLSearchParams({
@@ -308,7 +312,7 @@ async function startAuthorization(clientId, redirectUri = REDIRECT) {
       .digest("base64url"),
     code_challenge_method: "S256",
     state,
-    resource: MCP,
+    resource,
   });
   const response = await fetch(`${oauth.authorization_endpoint}?${query}`, {
     headers: { apikey: PUBLISHABLE_KEY },
@@ -506,7 +510,13 @@ async function connect(
  * request and press nothing. Returns what they saw and where the browser
  * tried to go, so the test can tell a silent continue from a question.
  */
-async function openConsent(browser, person, clientId, redirectUri) {
+async function openConsent(
+  browser,
+  person,
+  clientId,
+  redirectUri,
+  resource = MCP,
+) {
   const context = await browser.newContext();
   const page = await context.newPage();
   await context.addCookies(
@@ -516,7 +526,7 @@ async function openConsent(browser, person, clientId, redirectUri) {
   page.on("request", (request) => {
     if (request.isNavigationRequest()) visited.push(request.url());
   });
-  const request = await startAuthorization(clientId, redirectUri);
+  const request = await startAuthorization(clientId, redirectUri, resource);
   const seen = callbacks.length;
   await visit(page, request.location);
   await sleep(500);
@@ -525,7 +535,12 @@ async function openConsent(browser, person, clientId, redirectUri) {
     .innerText()
     .catch(() => "");
   await context.close();
-  return { screen, visited, callback: callbacks[seen] ?? null };
+  return {
+    screen,
+    visited,
+    callback: callbacks[seen] ?? null,
+    verifier: request.verifier,
+  };
 }
 
 function claimsOf(token) {
@@ -1195,6 +1210,10 @@ try {
     on.text,
   );
 
+  // Hold an approved code across revocation and reapproval without exchanging it.
+  const beforeRevoke = await openConsent(browser, partner, clientId, REDIRECT);
+  const pendingCode = beforeRevoke.callback?.searchParams.get("code");
+  check("a pending code was issued before revocation", Boolean(pendingCode));
   section("Revoked grant");
   const grants = await callTool(partnerToken, "partner_agent_grants_list");
   check(
@@ -1272,6 +1291,20 @@ try {
     oldTokenAgain.http === 401,
     `${oldTokenAgain.http} ${oldTokenAgain.text.slice(0, 200)}`,
   );
+  if (pendingCode) {
+    const lateExchange = await exchangeCode(
+      clientId,
+      pendingCode,
+      beforeRevoke.verifier,
+    );
+    const lateUse = lateExchange.access_token
+      ? await rpc(lateExchange.access_token, "tools/list")
+      : null;
+    check(
+      "a code issued before revocation cannot open a session after reapproval",
+      !lateUse || lateUse.status === 401,
+    );
+  }
   const refreshed = await refreshTokens(clientId, reconnected.refreshToken);
   const withRefreshed = refreshed.json.access_token
     ? await callTool(
@@ -1290,6 +1323,33 @@ try {
     "a new connection to the approved address continues without a question",
     Boolean(sameAddress.callback?.searchParams.get("code")),
     sameAddress.screen.slice(0, 200),
+  );
+  const sameCode = sameAddress.callback?.searchParams.get("code");
+  if (sameCode) {
+    const repeated = await exchangeCode(
+      clientId,
+      sameCode,
+      sameAddress.verifier,
+    );
+    const repeatedUse = repeated.access_token
+      ? await rpc(repeated.access_token, "tools/list")
+      : null;
+    check(
+      "the silently approved authorization opens its own MCP session",
+      repeatedUse?.status === 200,
+    );
+  }
+  const wrongResource = await openConsent(
+    browser,
+    partner,
+    clientId,
+    REDIRECT,
+    `${APP}/elsewhere`,
+  );
+  check(
+    "a different OAuth resource is refused before the app receives a code",
+    !wrongResource.callback &&
+      !wrongResource.screen.includes("Approve and connect"),
   );
   const otherAddress = await openConsent(
     browser,

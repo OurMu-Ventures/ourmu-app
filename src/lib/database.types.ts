@@ -348,6 +348,7 @@ export type Database = {
           last_used_at: string | null
           mfa_verified_at: string | null
           redirect_host: string | null
+          redirect_uri: string | null
           refusals: number
           revoke_reason: string | null
           revoked_at: string | null
@@ -355,6 +356,7 @@ export type Database = {
           sessions_from: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           approved_at?: string
           client_id: string
@@ -366,6 +368,7 @@ export type Database = {
           last_used_at?: string | null
           mfa_verified_at?: string | null
           redirect_host?: string | null
+          redirect_uri?: string | null
           refusals?: number
           revoke_reason?: string | null
           revoked_at?: string | null
@@ -384,11 +387,72 @@ export type Database = {
           last_used_at?: string | null
           mfa_verified_at?: string | null
           redirect_host?: string | null
+          redirect_uri?: string | null
           refusals?: number
           revoke_reason?: string | null
           revoked_at?: string | null
           revoked_by?: string | null
           sessions_from?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      mcp_oauth_approvals: {
+        Row: {
+          authorization_id: string
+          client_id: string
+          expires_at: string
+          grant_epoch: string
+          redirect_uri: string
+          resource: string
+          user_id: string
+        }
+        Insert: {
+          authorization_id: string
+          client_id: string
+          expires_at: string
+          grant_epoch: string
+          redirect_uri: string
+          resource: string
+          user_id: string
+        }
+        Update: {
+          authorization_id?: string
+          client_id?: string
+          expires_at?: string
+          grant_epoch?: string
+          redirect_uri?: string
+          resource?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      mcp_oauth_sessions: {
+        Row: {
+          authorization_id: string | null
+          client_id: string
+          exchange_xid: unknown
+          grant_epoch: string | null
+          resource: string | null
+          session_id: string
+          user_id: string
+        }
+        Insert: {
+          authorization_id?: string | null
+          client_id: string
+          exchange_xid: unknown
+          grant_epoch?: string | null
+          resource?: string | null
+          session_id: string
+          user_id: string
+        }
+        Update: {
+          authorization_id?: string | null
+          client_id?: string
+          exchange_xid?: unknown
+          grant_epoch?: string | null
+          resource?: string | null
+          session_id?: string
           user_id?: string
         }
         Relationships: []
@@ -543,10 +607,6 @@ export type Database = {
         Returns: boolean
       }
       kampala_date: { Args: { p_at?: string }; Returns: string }
-      mcp_client_session_started_at: {
-        Args: { p_client_id: string; p_session_id: string; p_user_id: string }
-        Returns: string
-      }
       mcp_confirmation_lock_seconds: {
         Args: {
           p_now: string
@@ -561,6 +621,16 @@ export type Database = {
         Returns: number
       }
       mcp_limit: { Args: { p_key: string; p_limits: Json }; Returns: number }
+      mcp_session_is_bound: {
+        Args: {
+          p_client_id: string
+          p_grant_epoch: string
+          p_resource: string
+          p_session_id: string
+          p_user_id: string
+        }
+        Returns: boolean
+      }
       mcp_refuse: {
         Args: {
           p_client_id: string
@@ -2732,6 +2802,21 @@ export type Database = {
       }
     }
     Functions: {
+      activate_bank_instructions: {
+        Args: {
+          p_account_name: string
+          p_account_number: string
+          p_admin_id: string
+          p_bank_name: string
+          p_branch: string | null
+          p_expected?: Json
+          p_instructions: string
+          p_metadata?: Json
+          p_request_id: string
+          p_swift_code: string | null
+        }
+        Returns: string
+      }
       allocate_bank_deposit: {
         Args: {
           p_admin_aal2: boolean
@@ -3130,6 +3215,22 @@ export type Database = {
           user_name: string
         }[]
       }
+      mcp_record_oauth_approval: {
+        Args: {
+          p_admin_grant_max_age_days: number
+          p_authorization_id: string
+          p_client_id: string
+          p_client_name: string
+          p_explicit: boolean
+          p_mfa_verified: boolean
+          p_redirect_host: string
+          p_redirect_uri: string
+          p_request_id: string
+          p_resource: string
+          p_user_id: string
+        }
+        Returns: boolean
+      }
       mcp_release_confirmation: {
         Args: {
           p_confirmation_id: string
@@ -3142,6 +3243,7 @@ export type Database = {
         Args: {
           p_admin_grant_max_age_days: number
           p_client_id: string
+          p_resource?: string
           p_session_id?: string
           p_user_id: string
         }
@@ -3297,6 +3399,28 @@ export type Database = {
       }
       stage_partner_import: {
         Args: { p_admin_id: string; p_manifest: Json; p_request_id: string }
+        Returns: string
+      }
+      submit_confirmed_maturity_instruction: {
+        Args: {
+          p_agreement_accepted: boolean
+          p_choice: Database["public"]["Enums"]["maturity_choice"]
+          p_custom_split?: boolean
+          p_destination_confirmed: boolean
+          p_expected_actual_return_bps?: number
+          p_expected_agreement_version_id?: string
+          p_expected_amount_basis?: string
+          p_expected_instruction: Json
+          p_investment_id: string
+          p_investor_id: string
+          p_ip_fingerprint: string
+          p_new_destination?: Json
+          p_payout_destination_id: string
+          p_request_id: string
+          p_requested_withdrawal_ugx?: number
+          p_target_cycle_id: string
+          p_user_agent: string
+        }
         Returns: string
       }
       submit_maturity_instruction: {

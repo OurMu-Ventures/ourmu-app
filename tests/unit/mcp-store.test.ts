@@ -27,7 +27,7 @@ import {
   resolveGrant,
   revokeGrants,
   setMcpSettings,
-  upsertGrant,
+  recordOAuthApproval,
 } from "@/lib/mcp/store";
 
 const USER = "b0000000-0000-4000-8000-000000000001";
@@ -35,6 +35,9 @@ const CLIENT = "c1000000-0000-4000-8000-000000000001";
 const REQUEST = "d1000000-0000-4000-8000-000000000001";
 const CALL = "e1000000-0000-4000-8000-000000000001";
 const HASH = "a".repeat(64);
+const RESOURCE = "https://portal.example.test/api/mcp";
+const REDIRECT = "https://claude.ai/callback";
+const AUTHORIZATION = "authorization-fixture";
 const NOW = "2026-12-23T10:00:00+00:00";
 
 function answer(data: unknown) {
@@ -141,13 +144,19 @@ describe("grants", () => {
       status: "session_ended",
       enabled: true,
       profile: profileRow,
-      grant: { ...grantRow, revoked_at: null, last_used_at: null, mfa_fresh: false },
+      grant: {
+        ...grantRow,
+        revoked_at: null,
+        last_used_at: null,
+        mfa_fresh: false,
+      },
     });
     const resolution = await resolveGrant({
       userId: USER,
       clientId: CLIENT,
       adminGrantMaxAgeDays: 30,
       sessionId: SESSION,
+      resource: RESOURCE,
     });
     expect(resolution.status).toBe("session_ended");
     expect(state.rpc).toHaveBeenCalledExactlyOnceWith("mcp_resolve_grant", {
@@ -155,11 +164,17 @@ describe("grants", () => {
       p_client_id: CLIENT,
       p_admin_grant_max_age_days: 30,
       p_session_id: SESSION,
+      p_resource: RESOURCE,
     });
   });
 
   it("resolves a missing grant without throwing", async () => {
-    answer({ status: "no_grant", enabled: true, profile: profileRow, grant: null });
+    answer({
+      status: "no_grant",
+      enabled: true,
+      profile: profileRow,
+      grant: null,
+    });
     const resolution = await resolveGrant({
       userId: USER,
       clientId: CLIENT,
@@ -170,32 +185,38 @@ describe("grants", () => {
   });
 
   it("records an approval, sending SQL NULL for what is unknown", async () => {
-    answer(grantRow);
+    answer(true);
     expect(
-      await upsertGrant({
+      await recordOAuthApproval({
+        authorizationId: AUTHORIZATION,
         userId: USER,
         clientId: CLIENT,
         clientName: null,
         redirectHost: null,
+        redirectUri: REDIRECT,
+        resource: RESOURCE,
+        explicit: true,
         mfaVerified: false,
+        adminGrantMaxAgeDays: 30,
         requestId: REQUEST,
       }),
-    ).toStrictEqual({
-      id: grantRow.id,
-      clientId: CLIENT,
-      clientName: "Test Client",
-      redirectHost: "claude.ai",
-      approvedAt: NOW,
-      mfaVerifiedAt: null,
-    });
-    expect(state.rpc).toHaveBeenCalledExactlyOnceWith("mcp_upsert_grant", {
-      p_user_id: USER,
-      p_client_id: CLIENT,
-      p_client_name: null,
-      p_redirect_host: null,
-      p_mfa_verified: false,
-      p_request_id: REQUEST,
-    });
+    ).toBe(true);
+    expect(state.rpc).toHaveBeenCalledExactlyOnceWith(
+      "mcp_record_oauth_approval",
+      {
+        p_authorization_id: AUTHORIZATION,
+        p_user_id: USER,
+        p_client_id: CLIENT,
+        p_client_name: null,
+        p_redirect_host: null,
+        p_redirect_uri: REDIRECT,
+        p_resource: RESOURCE,
+        p_explicit: true,
+        p_mfa_verified: false,
+        p_admin_grant_max_age_days: 30,
+        p_request_id: REQUEST,
+      },
+    );
   });
 
   it("revokes, with NULL meaning every user or every client", async () => {
@@ -603,18 +624,23 @@ describe("failures", () => {
       data: null,
       error: { message: "agent access is switched off", code: "55000" },
     });
-    const error = await upsertGrant({
+    const error = await recordOAuthApproval({
+      authorizationId: AUTHORIZATION,
       userId: USER,
       clientId: CLIENT,
       clientName: "Test Client",
       redirectHost: "claude.ai",
+      redirectUri: REDIRECT,
+      resource: RESOURCE,
+      explicit: true,
       mfaVerified: false,
+      adminGrantMaxAgeDays: 30,
       requestId: REQUEST,
     }).catch((caught: unknown) => caught);
     expect(error).toBeInstanceOf(McpStoreError);
     expect(error).toMatchObject({
       name: "McpStoreError",
-      rpc: "mcp_upsert_grant",
+      rpc: "mcp_record_oauth_approval",
       code: "55000",
       message: "agent access is switched off",
     });

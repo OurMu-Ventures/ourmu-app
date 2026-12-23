@@ -278,6 +278,7 @@ describe("authenticateMcpRequest: order of the checks", () => {
         // The token's session, so a session from before a revocation is
         // refused after the app is approved again.
         sessionId: SESSION,
+        resource: "https://partners.example.test/api/mcp",
       },
       undefined,
     );

@@ -5,7 +5,7 @@ vi.mock("server-only", () => ({}));
 const state = vi.hoisted(() => ({
   calls: [] as string[],
   loadConsentState: vi.fn(),
-  upsertGrant: vi.fn(),
+  saveAuthorizationApproval: vi.fn(),
   redirect: vi.fn(),
 }));
 vi.mock("next/navigation", () => ({
@@ -17,6 +17,8 @@ vi.mock("next/navigation", () => ({
 vi.mock("@/lib/db", () => ({ requestId: () => "request-1" }));
 vi.mock("@/lib/mcp/authorization", () => ({
   loadConsentState: (...args: unknown[]) => state.loadConsentState(...args),
+  saveAuthorizationApproval: (...args: unknown[]) =>
+    state.saveAuthorizationApproval(...args),
 }));
 vi.mock("@/lib/mcp/store", () => {
   class McpStoreError extends Error {
@@ -28,7 +30,6 @@ vi.mock("@/lib/mcp/store", () => {
   }
   return {
     McpStoreError,
-    upsertGrant: (...args: unknown[]) => state.upsertGrant(...args),
   };
 });
 
@@ -88,6 +89,7 @@ function liveGrant(mfaFresh: boolean, clientId = CLIENT): GrantResolution {
       clientId,
       clientName: "Example App",
       redirectHost: "claude.ai",
+      redirectUri: pending.redirectUri,
       approvedAt: "2026-12-01T00:00:00Z",
       mfaVerifiedAt: mfaFresh ? "2026-12-01T00:00:00Z" : null,
       revokedAt: null,
@@ -370,6 +372,7 @@ describe("decideConsent", () => {
       grant: approvedLocally.grant && {
         ...approvedLocally.grant,
         redirectHost: "localhost",
+        redirectUri: "http://localhost:9999/cb",
       },
     };
     const trustedHosts = ["claude.ai", "localhost"];
@@ -394,6 +397,18 @@ describe("decideConsent", () => {
     expect(
       decideConsent(input({ trustedHosts, grant: localGrant })),
     ).toMatchObject({ kind: "ask", unrecognised: false });
+    expect(
+      decideConsent(
+        input({
+          trustedHosts,
+          grant: localGrant,
+          authorization: {
+            ...pending,
+            redirectUri: "http://localhost:9999/other",
+          },
+        }),
+      ).kind,
+    ).toBe("ask");
     // The address that was approved still continues.
     expect(
       decideConsent(
@@ -416,7 +431,11 @@ describe("decideConsent", () => {
     const base = liveGrant(false);
     const withHost = (redirectHost: string | null) => ({
       ...base,
-      grant: base.grant && { ...base.grant, redirectHost },
+      grant: base.grant && {
+        ...base.grant,
+        redirectHost,
+        redirectUri: redirectHost ? `https://${redirectHost}/cb` : null,
+      },
     });
     expect(
       decideConsent(
@@ -611,8 +630,9 @@ function load(decision: ConsentDecision, profileId: string | null = USER) {
 beforeEach(() => {
   vi.clearAllMocks();
   state.calls = [];
-  state.upsertGrant.mockImplementation(async () => {
-    state.calls.push("upsertGrant");
+  state.saveAuthorizationApproval.mockImplementation(async () => {
+    state.calls.push("saveAuthorizationApproval");
+    return true;
   });
   vi.spyOn(console, "error").mockImplementation(() => {});
 });
@@ -642,14 +662,12 @@ describe("approveAgentAccess", () => {
     expect(mock.approve).toHaveBeenCalledWith(AUTHORIZATION, {
       skipBrowserRedirect: true,
     });
-    expect(state.upsertGrant).toHaveBeenCalledWith({
-      userId: USER,
-      clientId: CLIENT,
-      clientName: "Example App",
-      redirectHost: "claude.ai",
-      mfaVerified: false,
-      requestId: "request-1",
-    });
+    expect(state.saveAuthorizationApproval).toHaveBeenCalledWith(
+      AUTHORIZATION,
+      USER,
+      expect.objectContaining({ authorization: pending, isAdmin: false }),
+      true,
+    );
   });
 
   it.each([
@@ -673,7 +691,7 @@ describe("approveAgentAccess", () => {
       expect(result?.message).toContain(words);
       expect(mock.details).not.toHaveBeenCalled();
       expect(mock.approve).not.toHaveBeenCalled();
-      expect(state.upsertGrant).not.toHaveBeenCalled();
+      expect(state.saveAuthorizationApproval).not.toHaveBeenCalled();
       expect(state.redirect).not.toHaveBeenCalled();
     },
   );
@@ -694,7 +712,7 @@ describe("approveAgentAccess", () => {
     expect(result?.message).toContain("approved list");
     expect(mock.verify).not.toHaveBeenCalled();
     expect(mock.approve).not.toHaveBeenCalled();
-    expect(state.upsertGrant).not.toHaveBeenCalled();
+    expect(state.saveAuthorizationApproval).not.toHaveBeenCalled();
   });
 
   it("approves, records the grant, then sends a partner back to the app", async () => {
@@ -702,7 +720,11 @@ describe("approveAgentAccess", () => {
     await expect(
       approveAgentAccess(initialActionState, form()),
     ).rejects.toThrow("NEXT_REDIRECT");
-    expect(state.calls).toEqual(["details", "approve", "upsertGrant"]);
+    expect(state.calls).toEqual([
+      "details",
+      "approve",
+      "saveAuthorizationApproval",
+    ]);
     expect(mock.listFactors).not.toHaveBeenCalled();
     expect(state.redirect).toHaveBeenCalledWith(
       "https://claude.ai/cb?code=abc&state=state-123",
@@ -723,7 +745,7 @@ describe("approveAgentAccess", () => {
     await expect(
       approveAgentAccess(initialActionState, form()),
     ).rejects.toThrow("NEXT_REDIRECT");
-    expect(state.calls).toEqual(["details", "upsertGrant"]);
+    expect(state.calls).toEqual(["details", "saveAuthorizationApproval"]);
     expect(mock.approve).not.toHaveBeenCalled();
     expect(state.redirect).toHaveBeenCalledWith(
       "https://claude.ai/cb?code=remembered",
@@ -758,15 +780,18 @@ describe("approveAgentAccess", () => {
       "verify",
       "details",
       "approve",
-      "upsertGrant",
+      "saveAuthorizationApproval",
     ]);
     expect(mock.verify).toHaveBeenCalledWith({
       factorId: "factor-1",
       challengeId: "challenge-1",
       code: "123456",
     });
-    expect(state.upsertGrant).toHaveBeenCalledWith(
-      expect.objectContaining({ userId: ADMIN, mfaVerified: true }),
+    expect(state.saveAuthorizationApproval).toHaveBeenCalledWith(
+      AUTHORIZATION,
+      ADMIN,
+      expect.objectContaining({ isAdmin: true }),
+      true,
     );
   });
 
@@ -793,7 +818,7 @@ describe("approveAgentAccess", () => {
     });
     expect(mock.details).not.toHaveBeenCalled();
     expect(mock.approve).not.toHaveBeenCalled();
-    expect(state.upsertGrant).not.toHaveBeenCalled();
+    expect(state.saveAuthorizationApproval).not.toHaveBeenCalled();
   });
 
   it("stops when the administrator has no verified authenticator", async () => {
@@ -834,7 +859,7 @@ describe("approveAgentAccess", () => {
     expect(result?.ok).toBe(false);
     expect(result?.message).toContain("expired");
     expect(mock.approve).not.toHaveBeenCalled();
-    expect(state.upsertGrant).not.toHaveBeenCalled();
+    expect(state.saveAuthorizationApproval).not.toHaveBeenCalled();
   });
 
   it("refuses when Supabase describes a different app than the one shown", async () => {
@@ -846,7 +871,7 @@ describe("approveAgentAccess", () => {
     const result = await approveAgentAccess(initialActionState, form());
     expect(result?.ok).toBe(false);
     expect(mock.approve).not.toHaveBeenCalled();
-    expect(state.upsertGrant).not.toHaveBeenCalled();
+    expect(state.saveAuthorizationApproval).not.toHaveBeenCalled();
   });
 
   it("records no grant when the approval fails", async () => {
@@ -854,14 +879,14 @@ describe("approveAgentAccess", () => {
     mock.approve.mockResolvedValue({ data: null, error: { status: 400 } });
     const result = await approveAgentAccess(initialActionState, form());
     expect(result?.ok).toBe(false);
-    expect(state.upsertGrant).not.toHaveBeenCalled();
+    expect(state.saveAuthorizationApproval).not.toHaveBeenCalled();
     expect(state.redirect).not.toHaveBeenCalled();
   });
 
   it("does not send the person back when the grant cannot be saved", async () => {
     load(request("ask"));
-    state.upsertGrant.mockRejectedValue(
-      new McpStoreError("mcp_upsert_grant", { code: "XX000" }),
+    state.saveAuthorizationApproval.mockRejectedValue(
+      new McpStoreError("mcp_record_oauth_approval", { code: "XX000" }),
     );
     const result = await approveAgentAccess(initialActionState, form());
     expect(result?.ok).toBe(false);
@@ -871,8 +896,8 @@ describe("approveAgentAccess", () => {
 
   it("says so when the switch went off between the screen and the approval", async () => {
     load(request("ask"));
-    state.upsertGrant.mockRejectedValue(
-      new McpStoreError("mcp_upsert_grant", { code: "55000" }),
+    state.saveAuthorizationApproval.mockRejectedValue(
+      new McpStoreError("mcp_record_oauth_approval", { code: "55000" }),
     );
     const result = await approveAgentAccess(initialActionState, form());
     expect(result).toEqual({
@@ -917,7 +942,7 @@ describe("denyAgentAccess", () => {
     expect(state.redirect).toHaveBeenCalledWith(
       "https://claude.ai/cb?error=access_denied&state=state-123",
     );
-    expect(state.upsertGrant).not.toHaveBeenCalled();
+    expect(state.saveAuthorizationApproval).not.toHaveBeenCalled();
   });
 
   it("never asks Supabase when a consent is on record, because asking would approve", async () => {

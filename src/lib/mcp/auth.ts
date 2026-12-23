@@ -6,7 +6,11 @@ import { mcpContext } from "@/lib/commands/context";
 import { toBytea } from "@/lib/db";
 import { getMcpEnv } from "@/lib/env";
 import { MCP_BEARER_MAX_LENGTH } from "@/lib/mcp/limits";
-import { mcpIssuer, mcpResourceMetadataUrl } from "@/lib/mcp/metadata";
+import {
+  mcpIssuer,
+  mcpResourceMetadataUrl,
+  mcpResourceUrl,
+} from "@/lib/mcp/metadata";
 import { McpStoreError, resolveGrant } from "@/lib/mcp/store";
 import type { McpCallInput, McpSession } from "@/lib/mcp/session";
 import type { McpActor, ToolCtx, ToolRole } from "@/lib/mcp/types";
@@ -244,6 +248,7 @@ export async function authenticateMcpRequest(
         clientId,
         adminGrantMaxAgeDays: env.adminGrantMaxAgeDays,
         sessionId,
+        resource: mcpResourceUrl(),
       },
       signal,
     );

@@ -252,6 +252,7 @@ function isSingleRead(query: RecordedQuery) {
 }
 
 describe("maturity commands called by an agent", () => {
+  const expectedState = { id: null, revision_count: null, updated_at: null };
   it("records a reinvesting choice as the caller, with the agent's evidence", async () => {
     const { db, queries, rpcs } = recordingDb((query) =>
       "rpc" in query
@@ -261,6 +262,7 @@ describe("maturity commands called by an agent", () => {
     const result = await submitMaturityInstructionCommand(
       testContext("partner", { db, requestIds: ["call-request"] }),
       choice(),
+      expectedState,
     );
     expect(result).toStrictEqual({
       ok: true,
@@ -275,7 +277,7 @@ describe("maturity commands called by an agent", () => {
       ["eq", "investor_id", PARTNER_ID],
     ]);
     expect(rpcs[0]).toStrictEqual({
-      rpc: "submit_maturity_instruction",
+      rpc: "submit_confirmed_maturity_instruction",
       args: {
         p_investor_id: PARTNER_ID,
         p_investment_id: INVESTMENT,
@@ -292,6 +294,7 @@ describe("maturity commands called by an agent", () => {
         p_expected_agreement_version_id: AGREEMENT,
         p_expected_amount_basis: "projected",
         p_expected_actual_return_bps: null,
+        p_expected_instruction: expectedState,
       },
     });
     // Nothing of the browser was touched.
@@ -315,6 +318,7 @@ describe("maturity commands called by an agent", () => {
     await submitMaturityInstructionCommand(
       testContext("partner", { db }),
       choice({ expectedReturnBasis: "actual", expectedActualReturnBps: 2735 }),
+      expectedState,
     );
     expect(rpcs[0].args).toMatchObject({
       p_expected_amount_basis: "actual",
@@ -327,6 +331,7 @@ describe("maturity commands called by an agent", () => {
     const result = await submitMaturityInstructionCommand(
       testContext("partner", { db }),
       choice(),
+      expectedState,
     );
     expect(result).toMatchObject({
       ok: false,
@@ -410,6 +415,49 @@ describe("maturity commands called by an agent", () => {
       p_target_cycle_id: null,
       p_expected_agreement_version_id: null,
     });
+  });
+
+  it("includes a new encrypted destination in the guarded transaction", async () => {
+    const { db, queries, rpcs } = recordingDb((query) => {
+      if ("rpc" in query) return { data: null, error: { code: "40001" } };
+      return {
+        data: query.table === "investments" ? maturedInvestment : null,
+        error: null,
+      };
+    });
+    const result = await submitMaturityInstructionCommand(
+      testContext("partner", { db }),
+      choice({
+        choice: "withdraw_roi_reinvest_principal",
+        requestedWithdrawalUgx: "300000",
+        channel: "bank",
+        providerLabel: "Example Bank",
+        accountName: "Test Partner",
+        accountReference: "0123456789",
+        destinationConfirmed: "yes",
+      }),
+      expectedState,
+    );
+    expect(result).toMatchObject({
+      ok: false,
+      code: "maturity_choice_changed",
+    });
+    expect(
+      queries
+        .flatMap((query) => query.calls)
+        .some((item) => item.method === "insert"),
+    ).toBe(false);
+    expect(rpcs[0]).toMatchObject({
+      rpc: "submit_confirmed_maturity_instruction",
+      args: {
+        p_expected_instruction: expectedState,
+        p_new_destination: {
+          account_last_four: "6789",
+          account_ref_ciphertext: expect.any(String),
+        },
+      },
+    });
+    expect(JSON.stringify(rpcs)).not.toContain("0123456789");
   });
 
   it("confirms revised amounts only as the caller", async () => {

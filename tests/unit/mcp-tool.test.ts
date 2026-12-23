@@ -822,7 +822,18 @@ describe("runTool(): critical tools", () => {
   });
 
   it("second call: consumes the code, then runs with the key and the emails", async () => {
-    vi.mocked(claimConfirmation).mockResolvedValue({ ok: true, confirmationId: UUID });
+    const expectedState = { id: UUID };
+    preview.mockResolvedValue(
+      ok("Preview.", {
+        summary: "Old to new.",
+        revision: "rev-1",
+        expectedState,
+      }),
+    );
+    vi.mocked(claimConfirmation).mockResolvedValue({
+      ok: true,
+      confirmationId: UUID,
+    });
     const session = admin();
     const result = await runTool(criticalTool, session, {
       value: "new",
@@ -841,7 +852,10 @@ describe("runTool(): critical tools", () => {
       confirmation: { id: UUID, code: CODE },
     });
     expect(handler.mock.calls[0][1]).toStrictEqual({ value: "new" });
-    expect(handler.mock.calls[0][2]).toMatchObject({ confirmed: true });
+    expect(handler.mock.calls[0][2]).toMatchObject({
+      confirmed: true,
+      confirmedState: expectedState,
+    });
     expect(await handler.mock.calls[0][0].sessionFresh()).toBe(true);
     expect(session.contexts).toStrictEqual([
       { role: "admin", confirmationConsumed: false },

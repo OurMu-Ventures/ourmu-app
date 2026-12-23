@@ -49,43 +49,43 @@ export {
 export async function saveBankInstructions(
   ctx: AdminCtx,
   input: BankInstructionsInput,
+  expectedState?: Json,
 ): Promise<CommandResult<{ bankInstructionsId: string }>> {
-  const admin = ctx.db;
-  await admin
-    .from("bank_instructions")
-    .update({ is_active: false })
-    .eq("is_active", true);
-  const { data, error } = await admin
-    .from("bank_instructions")
-    .insert({
-      bank_name: input.bankName,
-      account_name: input.accountName,
-      account_number: input.accountNumber,
-      branch: input.branch || null,
-      swift_code: input.swiftCode || null,
-      instructions: input.instructions,
-      is_active: true,
-      created_by: ctx.userId,
-    })
-    .select("id")
-    .single();
+  if (ctx.channel === "mcp" && !expectedState)
+    return fail(
+      "confirmation_required",
+      "Confirm the bank instructions again.",
+    );
+  const event = withChannel(ctx, {
+    action: "bank_instructions.activated",
+    entityType: "bank_instructions",
+    requestId: ctx.newRequestId(),
+  });
+  const { data, error } = await ctx.db.rpc("activate_bank_instructions", {
+    p_admin_id: ctx.userId,
+    p_bank_name: input.bankName,
+    p_account_name: input.accountName,
+    p_account_number: input.accountNumber,
+    p_branch: input.branch || null,
+    p_swift_code: input.swiftCode || null,
+    p_instructions: input.instructions,
+    p_request_id: event.requestId,
+    ...(expectedState ? { p_expected: expectedState } : {}),
+    ...(event.metadata ? { p_metadata: event.metadata } : {}),
+  });
+  if (error?.code === "40001")
+    return fail(
+      "bank_instructions_changed",
+      "The bank instructions changed. Request a new confirmation code.",
+    );
   if (error || !data)
     return fail(
       "bank_instructions_not_activated",
       "Bank instructions could not be activated.",
     );
-  await audit(
-    withChannel(ctx, {
-      actorId: ctx.userId,
-      action: "bank_instructions.activated",
-      entityType: "bank_instructions",
-      entityId: data.id,
-      requestId: ctx.newRequestId(),
-    }),
-  );
   revalidatePath("/admin/settings");
   return ok("Receiving bank instructions updated.", {
-    bankInstructionsId: data.id,
+    bankInstructionsId: data,
   });
 }
 

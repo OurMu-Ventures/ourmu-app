@@ -37,8 +37,6 @@ import {
 } from "@/lib/mcp/tool";
 import { getPublishedAgreementVersion } from "@/lib/queries/agreements";
 import {
-  getCycleSummary,
-  getMaturityInstruction,
   getOpenPortalCycle,
   getPartnerInvestment,
   listActivePayoutDestinations,
@@ -89,15 +87,11 @@ async function loadMaturityCard(ctx: InvestorCtx, investmentId: string) {
   const nowIso = new Date().toISOString();
   const [instruction, destinations, assignedCycleRow] = isMatured
     ? await Promise.all([
-        getMaturityInstruction(db, ctx.userId, investmentId),
+        getMaturityChoiceRevision(db, ctx.userId, investmentId),
         listActivePayoutDestinations(db, ctx.userId),
         offerings ? getOpenPortalCycle(db, nowIso) : null,
       ])
     : [null, null, null];
-  const recordedCycle =
-    instruction?.target_cycle_id && offerings
-      ? await getCycleSummary(db, instruction.target_cycle_id)
-      : null;
   const assignedVersion = assignedCycleRow
     ? one(assignedCycleRow.agreement_versions)
     : null;
@@ -119,7 +113,6 @@ async function loadMaturityCard(ctx: InvestorCtx, investmentId: string) {
     instruction,
     destinations: destinations ?? [],
     assignedCycle,
-    recordedCycle,
     sourceCycle,
     returns,
     returnBasis: returns.basis === "actual" ? "actual" : "projected",
@@ -371,11 +364,6 @@ export const maturityTools = [
         payoutLine = `\nPayout: ${ugx(split.payoutUgx)} to ${destination}.`;
       }
 
-      const state = await getMaturityChoiceRevision(
-        card.db,
-        ctx.userId,
-        input.investmentId,
-      );
       const basisText =
         card.returnBasis === "actual"
           ? `actual return ${formatBpsPercent(returns.actualReturnBps ?? 0)}, ${ugx(returns.profitUgx)}`
@@ -395,7 +383,7 @@ export const maturityTools = [
         revision: createHash("sha256")
           .update(
             JSON.stringify({
-              instruction: state,
+              instruction,
               cycle: assignedCycle.id,
               agreement: `${version.id}:${version.content_hash}`,
               basis: card.returnBasis,
@@ -404,9 +392,15 @@ export const maturityTools = [
             }),
           )
           .digest("hex"),
+        expectedState: {
+          id: instruction?.id ?? null,
+          revision_count: instruction?.revision_count ?? null,
+          updated_at: instruction?.updated_at ?? null,
+        },
       });
     },
-    handler: (ctx, input) => submitMaturityInstruction(ctx, input),
+    handler: (ctx, input, call) =>
+      submitMaturityInstruction(ctx, input, call.confirmedState),
   }),
 
   defineTool(meta.partnerConfirmMaturityAmounts, {

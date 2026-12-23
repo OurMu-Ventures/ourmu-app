@@ -451,9 +451,14 @@ export const adminCoreTools = [
         revision: createHash("sha256")
           .update(JSON.stringify(current ?? null))
           .digest("hex"),
+        expectedState: {
+          id: current?.id ?? null,
+          updated_at: current?.updated_at ?? null,
+        },
       });
     },
-    handler: (ctx, input) => saveBankInstructions(ctx, input),
+    handler: (ctx, input, call) =>
+      saveBankInstructions(ctx, input, call.confirmedState),
   }),
 
   defineTool(meta.adminMaturityEmailSettingsSet, {
