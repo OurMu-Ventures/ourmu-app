@@ -6,16 +6,11 @@ import { CancelInvestmentButton } from "@/components/CancelInvestmentButton";
 import { InvestmentCard } from "@/components/InvestmentCard";
 import { Button } from "@/components/ui/button";
 import { LinkStatus } from "@/components/ui/link-status";
-import { investmentReturnView } from "@/lib/actual-returns";
 import { requireInvestor } from "@/lib/auth";
-import { investmentStatusLabel } from "@/lib/partner-portfolio";
 import {
-  canChooseMaturity,
-  investmentCycleTitle,
-  investmentRecordedDate,
-  investmentTitle,
-  pendingReinvestmentCycle,
-} from "@/lib/investments";
+  listPartnerInvestments,
+  placementCardView,
+} from "@/lib/queries/investments";
 import { createClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: "Investments" };
@@ -24,15 +19,11 @@ export default async function InvestmentsPage({ searchParams = Promise.resolve({
   const profile = await requireInvestor();
   const { selected, accounts } = await resolveInvestmentAccount(profile.id, (await searchParams).account);
   const supabase = await createClient();
-  const { data } = await supabase
-    .from("investments")
-    .select(
-      "*,investment_cycles(name,opens_at,actual_return_bps,legacy_settlement),investment_receipts!investment_receipts_investment_id_fkey(source,transaction_date),maturity_instructions!maturity_instructions_investment_id_fkey(status,choice,investment_cycles!maturity_instructions_target_cycle_id_fkey(name,maturity_date))",
-    )
-    .eq("investor_id", profile.id)
-        .in("account_id", selected ? [selected.id] : accounts.map((account) => account.id))
-    .neq("status", "cancelled")
-    .order("requested_at", { ascending: false });
+  const data = await listPartnerInvestments(
+    supabase,
+    profile.id,
+    selected ? [selected.id] : accounts.map((account) => account.id),
+  );
   return (
     <>
       <div className="page-head">
@@ -48,16 +39,8 @@ export default async function InvestmentsPage({ searchParams = Promise.resolve({
       </div>
       <div className="cycle-list">
         {(data ?? []).map((item) => {
-          const cycle = Array.isArray(item.investment_cycles)
-            ? item.investment_cycles[0]
-            : item.investment_cycles;
-          const returns = investmentReturnView(item, cycle);
+          const card = placementCardView(item, accounts);
           const isCancellable = item.status === "reserved";
-          const maturityAction = canChooseMaturity(
-            item,
-            item.maturity_instructions?.status,
-          );
-          const defaultTitle = investmentCycleTitle(cycle?.name);
           return (
             <InvestmentCard
               key={item.id}
@@ -66,42 +49,14 @@ export default async function InvestmentsPage({ searchParams = Promise.resolve({
                 item.record_origin === "portal"
               }
               item={{
-                investmentId: item.id,
-                accountName: accounts.find((account) => account.id === item.account_id)?.name,
-                alias: item.alias,
-                defaultTitle,
-                name: investmentTitle(item.alias, defaultTitle),
-                status: item.status,
-                statusLabel:
-                  item.payout_basis === "reported_paid"
-                    ? "Reported paid"
-                    : investmentStatusLabel(item.status),
-                principalUgx: item.principal_ugx,
-                isPaid: item.payout_basis === "reported_paid",
-                returnBasis: returns.basis,
-                returnPending: returns.pending,
-                returnRevisable: returns.revisable,
-                profitUgx: returns.valueUgx - Number(item.principal_ugx),
-                payoutUgx: returns.valueUgx,
-                maturityDate: item.maturity_date,
-                startIso: item.requested_at,
-                recordedDate: investmentRecordedDate(
-                  item.investment_receipts,
-                  item.status,
-                  item.requested_at,
-                ),
-                pendingReinvestment: pendingReinvestmentCycle(
-                  item.maturity_instructions,
-                  item.maturity_instructions?.investment_cycles,
-                ),
+                ...card,
                 detailHref: accountHref(`/investments/${item.id}`, item.account_id),
-                detailLabel: maturityAction
+                detailLabel: card.detailAction
                   ? "Withdraw or Re-invest"
                   : "View details",
-                detailStatus: maturityAction
+                detailStatus: card.detailAction
                   ? "Opening maturity choices"
                   : "Opening investment details",
-                detailAction: maturityAction,
               }}
               actions={
                 isCancellable ? (

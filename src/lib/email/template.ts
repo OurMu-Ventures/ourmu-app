@@ -21,7 +21,8 @@ export type EmailTemplate =
   | "maturity_action_needed"
   | "maturity_fulfilled"
   | "portal_announcement"
-  | "magic_link";
+  | "magic_link"
+  | "agent_confirmation_code";
 
 const subjects: Record<EmailTemplate, string> = {
   application_invitation: "Your private OURMU application link",
@@ -40,6 +41,7 @@ const subjects: Record<EmailTemplate, string> = {
   maturity_fulfilled: "Your maturity instruction has been fulfilled",
   portal_announcement: "The OURMU Partner Portal is live 🐟",
   magic_link: "Your sign-in link",
+  agent_confirmation_code: "Your OURMU confirmation code",
 };
 
 export type ActivationReceiptInput = {
@@ -63,13 +65,32 @@ export type ActivationReceiptInput = {
   actionUrl?: string;
 };
 
+/** The per-action code an AI agent needs before it can make a protected change. */
+export type AgentConfirmationInput = {
+  /** The one-time code. Appears only in the body, never in the subject. */
+  code: string;
+  /** Exactly what will change, as shown to the agent. */
+  summary: string;
+  /** The connected app's name as it registered itself. Untrusted text. */
+  clientName: string;
+  expiresInMinutes: number;
+  /** Where the account holder reviews and removes connected agents. */
+  manageUrl: string;
+};
+
 export function renderTransactionalEmail(input: {
   template: EmailTemplate;
   actionUrl?: string;
   detail?: string;
   maturityNotice?: MaturityNoticeInput;
   activationReceipt?: ActivationReceiptInput;
+  agentConfirmation?: AgentConfirmationInput;
 }) {
+  if (input.template === "agent_confirmation_code") {
+    if (!input.agentConfirmation)
+      throw new Error("agent_confirmation_code needs agentConfirmation");
+    return renderAgentConfirmationEmail(input.agentConfirmation);
+  }
   if (input.template === "portal_announcement") {
     const portalUrl = escapeHtml(
       input.actionUrl ?? "https://partners.ourmu.org",
@@ -262,6 +283,21 @@ function renderInvestmentActivatedEmail(
       (receiptNo ? `Receipt ${receiptNo}. ` : "") +
       (agreementText ? `${agreementText} ` : "") +
       (actionUrl ? `View your investment: ${actionUrl}` : ""),
+  };
+}
+
+function renderAgentConfirmationEmail(confirmation: AgentConfirmationInput) {
+  const minutes = `${confirmation.expiresInMinutes} minute${confirmation.expiresInMinutes === 1 ? "" : "s"}`;
+  const intro = `An AI agent connected to your OURMU account (${confirmation.clientName}) is asking to make this change:`;
+  const use = `If you asked for this, give the agent this code. It works once, only for this exact change, and expires in ${minutes}.`;
+  const refuse =
+    "If you did not ask for this, do not share the code. Nothing changes without it. You can review and remove connected agents here:";
+  const never =
+    "OURMU staff will never ask you for this code. Never forward this email.";
+  return {
+    subject: subjects.agent_confirmation_code,
+    html: `<div style="font-family:Arial,sans-serif;color:#102923;max-width:600px"><h1 style="font-size:24px">OURMU</h1><p>${escapeHtml(intro)}</p><p style="border-left:4px solid #d7a747;margin:16px 0;padding:8px 14px;white-space:pre-line">${escapeHtml(confirmation.summary)}</p><p>${escapeHtml(use)}</p><p style="font-size:30px;font-weight:700;letter-spacing:.2em;margin:18px 0">${escapeHtml(confirmation.code)}</p><p>${escapeHtml(refuse)} <a href="${escapeHtml(confirmation.manageUrl)}">${escapeHtml(confirmation.manageUrl)}</a></p><p style="color:#5d6c67;font-size:13px">${escapeHtml(never)}</p></div>`,
+    text: `${intro}\n\n${confirmation.summary}\n\n${use}\n\nCode: ${confirmation.code}\n\n${refuse} ${confirmation.manageUrl}\n\n${never}`,
   };
 }
 

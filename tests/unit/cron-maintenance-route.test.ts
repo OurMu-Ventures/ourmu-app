@@ -228,6 +228,7 @@ describe("/api/cron/maintenance", () => {
     await call(GET);
     expect(mocks.calls).toEqual([
       "run_maintenance_exclusive",
+      "mcp_prune",
       "processDueJobs",
       "job_dispatch_health",
       "record_job_worker_run",
@@ -235,5 +236,45 @@ describe("/api/cron/maintenance", () => {
     expect(mocks.rpc).toHaveBeenCalledWith("job_dispatch_health", {
       p_since_last_watchdog: false,
     });
+  });
+
+  it("prunes the agent trail as its own call and reports what was removed", async () => {
+    mocks.rpc.mockImplementation(async (name: string) => {
+      mocks.calls.push(name);
+      if (name === "run_maintenance_exclusive") return mocks.maintenance;
+      if (name === "mcp_prune")
+        return {
+          data: { tool_calls: 4, confirmations: 2, confirmation_failures: 1 },
+          error: null,
+        };
+      if (name === "job_dispatch_health")
+        return { data: { generatedAt: GENERATED_AT, status: "ok" }, error: null };
+      if (name === "record_job_worker_run") return { data: 1, error: null };
+      return { data: null, error: { code: "PGRST202", message: "unknown" } };
+    });
+    const response = await call(GET);
+    expect(response.status).toBe(200);
+    expect(mocks.rpc).toHaveBeenCalledWith("mcp_prune", { p_retention_days: 90 });
+    expect(await response.json()).toMatchObject({
+      ok: true,
+      agentTrail: { toolCalls: 4, confirmations: 2, confirmationFailures: 1 },
+    });
+  });
+
+  it("still completes, and still drains, when the agent trail cannot be pruned", async () => {
+    const response = await call(GET);
+    const body = await response.json();
+    expect(response.status).toBe(200);
+    expect(body.ok).toBe(true);
+    expect(body).not.toHaveProperty("agentTrail");
+    expect(mocks.calls).toContain("mcp_prune");
+    expect(mocks.process).toHaveBeenCalledOnce();
+  });
+
+  it("prunes the agent trail even when maintenance itself failed", async () => {
+    mocks.maintenance = { data: null, error: { code: "XX000" } };
+    const response = await call(GET);
+    expect(response.status).toBe(503);
+    expect(mocks.calls).toContain("mcp_prune");
   });
 });

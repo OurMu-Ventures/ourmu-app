@@ -1,17 +1,16 @@
 import type { Metadata } from "next";
 import { requireAdmin } from "@/lib/auth";
 import { dateTime } from "@/lib/format";
+import { agentCallsForEvents, listRecentAuditEvents } from "@/lib/queries/audit";
 import { createAdminClient } from "@/lib/supabase/admin";
 export const metadata: Metadata = { title: "Audit events" };
 
 export default async function AuditPage() {
   await requireAdmin();
-  const admin = createAdminClient();
-  const { data, error } = await admin
-    .from("audit_events")
-    .select("id,actor_id,action,entity_type,entity_id,request_id,created_at")
-    .order("created_at", { ascending: false })
-    .limit(250);
+  const { data, error } = await listRecentAuditEvents(createAdminClient());
+  // Which of these events were made by an AI agent. The marker is extra
+  // information, so the page still renders without it.
+  const agentCalls = await agentCallsForEvents(data ?? []);
   return (
     <>
       <p className="eyebrow">Append-only history</p>
@@ -33,17 +32,33 @@ export default async function AuditPage() {
               </tr>
             </thead>
             <tbody>
-              {data.map((item) => (
-                <tr key={item.id}>
-                  <td>{dateTime(item.created_at)}</td>
-                  <td>{item.action}</td>
-                  <td>
-                    {item.entity_type} · {item.entity_id ?? "—"}
-                  </td>
-                  <td>{item.actor_id ?? "system"}</td>
-                  <td>{item.request_id}</td>
-                </tr>
-              ))}
+              {data.map((item) => {
+                const agentCall = agentCalls.get(item.request_id);
+                return (
+                  <tr key={item.id}>
+                    <td>{dateTime(item.created_at)}</td>
+                    <td>{item.action}</td>
+                    <td>
+                      {item.entity_type} · {item.entity_id ?? "—"}
+                    </td>
+                    <td>
+                      {item.actor_id ?? "system"}
+                      {agentCall && (
+                        <>
+                          <br />
+                          <span
+                            className="badge"
+                            title={`Made by an AI agent with the tool ${agentCall.tool}`}
+                          >
+                            Agent · {agentCall.clientName ?? "Unknown app"}
+                          </span>
+                        </>
+                      )}
+                    </td>
+                    <td>{item.request_id}</td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>

@@ -4,40 +4,8 @@ import Link from "next/link";
 import { ConfirmPrimaryEmailForm } from "@/components/forms";
 import { requireInvestor } from "@/lib/auth";
 import { dateTime } from "@/lib/format";
-import { toBytea } from "@/lib/db";
-import { fingerprintRequestValue } from "@/lib/security/crypto";
+import { getPrimaryEmailConfirmation } from "@/lib/queries/profile";
 import { createAdminClient } from "@/lib/supabase/admin";
-
-type ConfirmationStatus =
-  | { kind: "invalid" }
-  | { kind: "foreign" }
-  | { kind: "complete" }
-  | { kind: "expired"; expiresAt: string }
-  | { kind: "ready"; token: string; newEmail: string; currentEmail: string };
-
-// Read-only lookup: scanners and prefetchers that open the link cannot
-// complete the change. Only the Confirm button (a POST with a fresh sign-in)
-// finalizes, via the guarded database trigger behind the Auth admin API.
-async function loadConfirmation(
-  profileId: string,
-  profileEmail: string,
-  rawToken: unknown,
-): Promise<ConfirmationStatus> {
-  const token = typeof rawToken === "string" ? rawToken : "";
-  if (!token || token.length > 200) return { kind: "invalid" };
-  const admin = createAdminClient();
-  const { data: request } = await admin
-    .from("primary_email_change_requests")
-    .select("user_id,new_email,mode,expires_at,finalized_at")
-    .eq("token_hash", toBytea(fingerprintRequestValue("account-email", token)))
-    .maybeSingle();
-  if (!request || request.mode !== "new_address") return { kind: "invalid" };
-  if (request.user_id !== profileId) return { kind: "foreign" };
-  if (request.finalized_at) return { kind: "complete" };
-  if (request.expires_at && new Date(request.expires_at).getTime() <= Date.now())
-    return { kind: "expired", expiresAt: request.expires_at };
-  return { kind: "ready", token, newEmail: request.new_email, currentEmail: profileEmail };
-}
 
 export const metadata: Metadata = { title: "Primary email change" };
 
@@ -49,7 +17,14 @@ export default async function ConfirmPrimaryEmailPage({
 }) {
   const profile = await requireInvestor();
   const params = await searchParams;
-  const status = await loadConfirmation(profile.id, profile.email, params.token);
+  // Read-only lookup: only the Confirm button (a POST with a fresh sign-in)
+  // finalizes, via the guarded database trigger behind the Auth admin API.
+  const status = await getPrimaryEmailConfirmation(
+    createAdminClient(),
+    profile.id,
+    profile.email,
+    params.token,
+  );
 
   if (status.kind === "foreign") {
     return (

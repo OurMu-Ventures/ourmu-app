@@ -1,13 +1,24 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
+import { ConnectedAgents } from "@/components/AgentAccess";
 import { AccountEmailsPanel, NextOfKinForm } from "@/components/forms";
 import {
   StandingTermsAcceptForm,
   StandingTermsRevokeForm,
 } from "@/components/maturity-forms";
 import { requireInvestor } from "@/lib/auth";
+import { getMcpEnv } from "@/lib/env";
 import { dateTime, enumLabel } from "@/lib/format";
+import { listGrants } from "@/lib/mcp/store";
+import type { McpGrantListItem } from "@/lib/mcp/types";
+import {
+  getNextOfKin,
+  getPendingPrimaryEmailChange,
+  getStandingAuthorization,
+  listAccountEmails,
+  listStandingAgreements,
+} from "@/lib/queries/profile";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { Button } from "@/components/ui/button";
@@ -17,42 +28,28 @@ export const metadata: Metadata = { title: "Profile" };
 export default async function ProfilePage() {
   const profile = await requireInvestor();
   const supabase = await createClient();
-  const { data: kin } = await supabase
-    .from("next_of_kin")
-    .select("*")
-    .eq("user_id", profile.id)
-    .maybeSingle();
-  const { data: accountEmails } = await supabase
-    .from("account_emails")
-    .select("id,email,is_primary,verified_at")
-    .eq("user_id", profile.id)
-    .order("is_primary", { ascending: false })
-    .order("created_at");
+  const kin = await getNextOfKin(supabase, profile.id);
+  const accountEmails = await listAccountEmails(supabase, profile.id);
   // Change requests hold token hashes and are invisible to the user-scoped
   // client, so read the caller's own pending request with the admin client.
-  const { data: pendingChange } = await createAdminClient()
-    .from("primary_email_change_requests")
-    .select("new_email,mode,expires_at")
-    .eq("user_id", profile.id)
-    .is("finalized_at", null)
-    .order("requested_at", { ascending: false })
-    .limit(1)
-    .maybeSingle();
-  const [{ data: standingAuth }, { data: standingAgreements }] =
-    await Promise.all([
-      supabase
-        .from("maturity_reinvest_authorizations")
-        .select("id,authorized_at,revoked_at,agreement_versions(version,title)")
-        .eq("investor_id", profile.id)
-        .eq("scope", "all_portal")
-        .maybeSingle(),
-      supabase
-        .from("agreement_versions")
-        .select("id,version,title")
-        .eq("is_legally_approved", true)
-        .not("published_at", "is", null)
-        .order("published_at", { ascending: false }),
-    ]);
+  const pendingChange = await getPendingPrimaryEmailChange(
+    createAdminClient(),
+    profile.id,
+  );
+  const [standingAuth, standingAgreements] = await Promise.all([
+    getStandingAuthorization(supabase, profile.id),
+    listStandingAgreements(supabase),
+  ]);
+  // Connected AI apps. The section exists only where agent access is deployed.
+  let agentGrants: McpGrantListItem[] | null = null;
+  let agentGrantsUnavailable = false;
+  if (getMcpEnv().enabled) {
+    try {
+      agentGrants = await listGrants({ userId: profile.id });
+    } catch {
+      agentGrantsUnavailable = true;
+    }
+  }
   const standingVersion = Array.isArray(standingAuth?.agreement_versions)
     ? standingAuth.agreement_versions[0]
     : standingAuth?.agreement_versions;
@@ -85,7 +82,7 @@ export default async function ProfilePage() {
         <h2>Email contacts</h2>
         <p className="muted">Verified contacts receive account notifications and can request a secure sign-in link. Promote a verified contact or confirm a new address to change your primary email.</p>
         <div className="card"><AccountEmailsPanel
-          emails={accountEmails ?? []}
+          emails={accountEmails}
           pendingChange={
             pendingChange &&
             (pendingChange.mode === "new_address" ||
@@ -132,10 +129,29 @@ export default async function ProfilePage() {
               <StandingTermsRevokeForm />
             </>
           ) : (
-            <StandingTermsAcceptForm agreements={standingAgreements ?? []} />
+            <StandingTermsAcceptForm agreements={standingAgreements} />
           )}
         </div>
       </section>
+      {(agentGrants || agentGrantsUnavailable) && (
+        <section style={{ marginTop: "2rem" }}>
+          <h2>Connected agents</h2>
+          <p className="muted">
+            AI apps you have allowed to act for you in the portal. A connected
+            app can do everything you can do here. Disconnect one to stop it
+            at once.
+          </p>
+          <div className="card">
+            {agentGrants ? (
+              <ConnectedAgents grants={agentGrants} />
+            ) : (
+              <p className="notice" role="alert">
+                Connected agents are unavailable right now.
+              </p>
+            )}
+          </div>
+        </section>
+      )}
       <section style={{ marginTop: "2rem" }}>
         <h2>Close account</h2>
         <p className="muted">

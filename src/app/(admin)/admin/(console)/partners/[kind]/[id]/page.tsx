@@ -11,25 +11,18 @@ import { PartnerSearchForm } from "@/components/PartnerSearchForm";
 import { requireAdmin } from "@/lib/auth";
 import { enumLabel } from "@/lib/format";
 import {
-  describeInvestment,
-  newestFirst,
   paginate,
   parsePage,
   parsePartnerRef,
   parsePortfolioFilter,
-  portfolioCycles,
   portfolioHref,
   PORTFOLIO_FILTERS,
   safeReturnPath,
   singleParam,
-  summarizePortfolio,
   type PortfolioFilter,
 } from "@/lib/partner-portfolio";
-import {
-  loadPortfolioInvestments,
-  resolvePartner,
-  type PortfolioPartner,
-} from "@/lib/partners";
+import { resolvePartner, type PortfolioPartner } from "@/lib/partners";
+import { loadPartnerPortfolio } from "@/lib/queries/partners";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 type Params = Promise<{ kind: string; id: string }>;
@@ -116,11 +109,10 @@ export default async function PartnerPortfolioPage({
     redirect(portfolioHref(resolution.profile, { from }));
   const partner = resolution.partner;
 
-  const records = (await loadPortfolioInvestments(admin, partner))
-    .map((row) => describeInvestment(row))
-    .sort(newestFirst);
-  const summary = summarizePortfolio(records);
-  const cycles = portfolioCycles(records);
+  const { records, summary, cycles } = await loadPartnerPortfolio(
+    admin,
+    partner,
+  );
   const requestedStatus = singleParam(query.status);
   const requestedCycle = singleParam(query.cycle);
   const status = parsePortfolioFilter(requestedStatus) ?? "all";

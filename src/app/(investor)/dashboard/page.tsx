@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { accountHref, resolveInvestmentAccount } from "@/lib/investment-accounts";
 import Link from "next/link";
-import { investmentReturnView } from "@/lib/actual-returns";
 import { requireInvestor } from "@/lib/auth";
 import { setPastInvestmentsHidden } from "@/actions/dashboard-preferences";
 import { hidesPastInvestments } from "@/lib/dashboard-preferences";
@@ -14,15 +13,14 @@ import { Button } from "@/components/ui/button";
 import { PendingButton } from "@/components/ui/pending-button";
 import { LinkStatus } from "@/components/ui/link-status";
 import { date, dateTime } from "@/lib/format";
-import { investmentStatusLabel } from "@/lib/partner-portfolio";
+import { isPastInvestment } from "@/lib/investments";
 import {
-  canChooseMaturity,
-  investmentCycleTitle,
-  investmentRecordedDate,
-  investmentTitle,
-  isPastInvestment,
-  pendingReinvestmentCycle,
-} from "@/lib/investments";
+  getOpenCycle,
+  hasNextOfKin,
+  listPartnerInvestments,
+  placementCardView,
+  portfolioTotals,
+} from "@/lib/queries/investments";
 import { createClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: "Overview" };
@@ -32,48 +30,18 @@ export default async function DashboardPage({ searchParams = Promise.resolve({})
   const { selected, accounts } = await resolveInvestmentAccount(profile.id, (await searchParams).account);
   const supabase = await createClient();
   const now = new Date().toISOString();
-  const [{ data: investments }, { data: cycle }, { data: kin }, hidePast] =
-    await Promise.all([
-      supabase
-        .from("investments")
-        .select(
-          "*,investment_cycles(name,status,maturity_date,opens_at,actual_return_bps,legacy_settlement),investment_receipts!investment_receipts_investment_id_fkey(source,transaction_date),maturity_instructions!maturity_instructions_investment_id_fkey(status,choice,investment_cycles!maturity_instructions_target_cycle_id_fkey(name,maturity_date))",
-        )
-        .eq("investor_id", profile.id)
-        .in("account_id", selected ? [selected.id] : accounts.map((account) => account.id))
-        .neq("status", "cancelled")
-        .order("requested_at", { ascending: false }),
-      supabase
-        .from("investment_cycles")
-        .select("*")
-        .eq("status", "open")
-        .lte("opens_at", now)
-        .gt("closes_at", now)
-        .maybeSingle(),
-      supabase
-        .from("next_of_kin")
-        .select("id")
-        .eq("user_id", profile.id)
-        .maybeSingle(),
-      hidesPastInvestments(profile.id),
-    ]);
-  const activeInvestments = (investments ?? []).filter((item) =>
-    ["reserved", "active"].includes(item.status),
-  );
-  const maturedInvestments = (investments ?? []).filter(
-    (item) => item.status === "matured",
-  );
-  const principal = activeInvestments.reduce(
-    (sum, item) => sum + Number(item.principal_ugx),
-    0,
-  );
-  const activeReturns = activeInvestments.map((item) =>
-    investmentReturnView(item, item.investment_cycles),
-  );
-  const projected = activeReturns.reduce((sum, view) => sum + view.valueUgx, 0);
-  const actualCount = activeReturns.filter(
-    (view) => view.basis === "actual",
-  ).length;
+  const [investments, cycle, kin, hidePast] = await Promise.all([
+    listPartnerInvestments(
+      supabase,
+      profile.id,
+      selected ? [selected.id] : accounts.map((account) => account.id),
+    ),
+    getOpenCycle(supabase, now),
+    hasNextOfKin(supabase, profile.id),
+    hidesPastInvestments(profile.id),
+  ]);
+  const { principal, projected, activeCount, actualCount, maturedCount } =
+    portfolioTotals(investments ?? []);
   const pastCount = (investments ?? []).filter((item) =>
     isPastInvestment(item, item.maturity_instructions?.status),
   ).length;
@@ -82,7 +50,7 @@ export default async function DashboardPage({ searchParams = Promise.resolve({})
         (item) => !isPastInvestment(item, item.maturity_instructions?.status),
       )
     : (investments ?? []);
-  const eligible = profile.kyc_status === "verified" && Boolean(kin);
+  const eligible = profile.kyc_status === "verified" && kin;
   return (
     <>
       <p className="eyebrow">{selected?.name ?? "All accounts"}</p>
@@ -108,9 +76,9 @@ export default async function DashboardPage({ searchParams = Promise.resolve({})
       <PortfolioSummary
         principal={principal}
         projected={projected}
-        activeCount={activeInvestments.length}
+        activeCount={activeCount}
         actualCount={actualCount}
-        maturedCount={maturedInvestments.length}
+        maturedCount={maturedCount}
       />
       <section style={{ marginTop: "2rem" }}>
         <div className="page-head">
@@ -186,14 +154,7 @@ export default async function DashboardPage({ searchParams = Promise.resolve({})
         )}
         <div className="cycle-list">
           {listed.map((item) => {
-            const itemCycle = item.investment_cycles;
-            const paid = item.payout_basis === "reported_paid";
-            const maturityAction = canChooseMaturity(
-              item,
-              item.maturity_instructions?.status,
-            );
-            const returns = investmentReturnView(item, itemCycle);
-            const defaultTitle = investmentCycleTitle(itemCycle?.name);
+            const card = placementCardView(item, accounts);
             return (
               <InvestmentCard
                 key={item.id}
@@ -202,41 +163,14 @@ export default async function DashboardPage({ searchParams = Promise.resolve({})
                   item.record_origin === "portal"
                 }
                 item={{
-                  investmentId: item.id,
-                  accountName: accounts.find((account) => account.id === item.account_id)?.name,
-                  alias: item.alias,
-                  defaultTitle,
-                  name: investmentTitle(item.alias, defaultTitle),
-                  status: item.status,
-                  statusLabel: paid
-                    ? "Reported paid"
-                    : investmentStatusLabel(item.status),
-                  principalUgx: item.principal_ugx,
-                  isPaid: paid,
-                  returnBasis: returns.basis,
-                  returnPending: returns.pending,
-                  returnRevisable: returns.revisable,
-                  profitUgx: returns.valueUgx - Number(item.principal_ugx),
-                  payoutUgx: returns.valueUgx,
-                  maturityDate: item.maturity_date,
-                  startIso: item.requested_at,
-                  recordedDate: investmentRecordedDate(
-                    item.investment_receipts,
-                    item.status,
-                    item.requested_at,
-                  ),
-                  pendingReinvestment: pendingReinvestmentCycle(
-                    item.maturity_instructions,
-                    item.maturity_instructions?.investment_cycles,
-                  ),
+                  ...card,
                   detailHref: accountHref(`/investments/${item.id}`, item.account_id),
-                  detailLabel: maturityAction
+                  detailLabel: card.detailAction
                     ? "Withdraw or Re-invest"
                     : "View details",
-                  detailStatus: maturityAction
+                  detailStatus: card.detailAction
                     ? "Opening maturity choices"
                     : "Opening investment details",
-                  detailAction: maturityAction,
                 }}
               />
             );

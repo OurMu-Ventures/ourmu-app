@@ -5,6 +5,10 @@ import { z } from "zod";
 import { AgreementDocument } from "@/components/AgreementDocument";
 import { renderAgreementProjectedRate } from "@/lib/agreements/projected-rate";
 import { requireInvestor } from "@/lib/auth";
+import {
+  getAgreementCycleRate,
+  getParticipationAgreement,
+} from "@/lib/queries/documents";
 import { createClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: "Participation agreement" };
@@ -19,13 +23,7 @@ export default async function ParticipationAgreementPage({
   await requireInvestor();
   const { id } = await params;
   const supabase = await createClient();
-  const { data: agreement } = await supabase
-    .from("agreement_versions")
-    .select("title,version,template_markdown")
-    .eq("id", id)
-    .eq("is_legally_approved", true)
-    .not("published_at", "is", null)
-    .maybeSingle();
+  const agreement = await getParticipationAgreement(supabase, id);
 
   if (!agreement) notFound();
 
@@ -33,12 +31,7 @@ export default async function ParticipationAgreementPage({
   const cycleId = (await searchParams).cycle;
   if (cycleId !== undefined) {
     if (!z.uuid().safeParse(cycleId).success) notFound();
-    const { data: cycle } = await supabase
-      .from("investment_cycles")
-      .select("projected_return_bps")
-      .eq("id", cycleId)
-      .eq("agreement_version_id", id)
-      .maybeSingle();
+    const cycle = await getAgreementCycleRate(supabase, id, cycleId);
     if (!cycle) notFound();
     markdown = renderAgreementProjectedRate(markdown, cycle.projected_return_bps);
   }

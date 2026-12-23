@@ -9,30 +9,9 @@ import {
   QUEUED_EMAIL_MONTHLY_BUDGET,
 } from "@/lib/email/quota";
 import { count, dateTime, enumLabel } from "@/lib/format";
-import {
-  parseJobDispatchHealth,
-  type JobDispatchHealth,
-} from "@/lib/job-health";
+import type { JobDispatchHealth } from "@/lib/job-health";
+import { getJobsPage, type WorkerRun } from "@/lib/queries/jobs";
 import { createAdminClient } from "@/lib/supabase/admin";
-
-// public.job_worker_recent_runs. The generated types mark every column
-// non-null, but codes and reasons are null when a run did not record them.
-type WorkerRun = {
-  id: number;
-  route: string;
-  trigger: string;
-  started_at: string;
-  finished_at: string;
-  ok: boolean;
-  error_code: string | null;
-  stop_reason: string | null;
-  maintenance_status: string | null;
-  claimed: number;
-  succeeded: number;
-  failed: number;
-  deferred: number;
-  unclaimable: number;
-};
 
 function counted(count: number, one: string, many: string) {
   return `${count} ${count === 1 ? one : many}`;
@@ -215,42 +194,11 @@ export const metadata: Metadata = { title: "Jobs" };
 
 export default async function JobsPage() {
   await requireAdmin();
-  const admin = createAdminClient();
   const now = new Date().toISOString();
-  const [
-    { data, error: jobsError },
-    { data: flaggedJobsData },
-    healthResult,
-    runsResult,
-  ] = await Promise.all([
-    admin
-      .from("jobs")
-      .select("*")
-      .order("created_at", { ascending: false })
-      .limit(250),
-    admin
-      .from("jobs")
-      .select("*")
-      .eq("cc_review_required", true)
-      .order("created_at", { ascending: false }),
-    admin.rpc("job_dispatch_health", { p_since_last_watchdog: false }),
-    admin.rpc("job_worker_recent_runs", { p_limit: 20 }),
-  ]);
   // Health and the run log are diagnostics: when either cannot be read the
   // page says so and still lists the jobs.
-  const health = healthResult.error
-    ? null
-    : parseJobDispatchHealth(healthResult.data);
-  const runs: WorkerRun[] | null = runsResult.error
-    ? null
-    : (runsResult.data ?? []);
-  const flaggedJobs = flaggedJobsData ?? [];
-  const visibleJobs = [
-    ...flaggedJobs,
-    ...(data ?? []).filter(
-      (job) => !flaggedJobs.some((flagged) => flagged.id === job.id),
-    ),
-  ];
+  const { jobsError, flaggedJobs, visibleJobs, health, runs } =
+    await getJobsPage(createAdminClient());
   const hold = health?.queue.emailHold ?? null;
   const dead = health?.jobs.dead24h ?? 0;
   const openReconciliation = health?.jobs.openReconciliation ?? 0;

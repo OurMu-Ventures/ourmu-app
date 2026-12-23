@@ -8,6 +8,11 @@ import { ActivationForm, ExpireReservationForm } from "@/components/forms";
 import { requireAdmin } from "@/lib/auth";
 import { date, dateTime, ugx } from "@/lib/format";
 import { investmentStatusLabel } from "@/lib/partner-portfolio";
+import {
+  getActivatedInvestment,
+  listPendingActivations,
+  readySlipsByInvestment,
+} from "@/lib/queries/activations";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 const PAGE_SIZE = 25;
@@ -27,15 +32,7 @@ export default async function AdminActivationsPage({
   const params = await searchParams;
   const activatedId = z.uuid().safeParse(params.activated);
   const activationResult = activatedId.success
-    ? await admin
-        .from("investments")
-        .select(
-          "id,principal_ugx,activated_at,investment_accounts(name),profiles(legal_name),investment_cycles(name)",
-        )
-        .eq("id", activatedId.data)
-        .eq("status", "active")
-        .eq("record_origin", "portal")
-        .maybeSingle()
+    ? await getActivatedInvestment(admin, activatedId.data)
     : null;
   const activeInvestment = activationResult?.error
     ? null
@@ -61,39 +58,20 @@ export default async function AdminActivationsPage({
       ? parsedPage
       : 1;
   const from = (page - 1) * PAGE_SIZE;
-  const { data, count, error } = await admin
-    .from("investments")
-    .select(
-      "id,status,principal_ugx,requested_at,maturity_date,is_test,policy_version,investment_accounts(name),profiles(legal_name,email),investment_cycles(name)",
-      { count: "exact" },
-    )
-    .eq("status", "reserved")
-    .eq("record_origin", "portal")
-    .eq("payout_basis", "projected")
-    .order("requested_at", { ascending: true })
-    .order("id", { ascending: true })
-    .range(from, from + PAGE_SIZE - 1);
+  const { data, count, error } = await listPendingActivations(
+    admin,
+    from,
+    from + PAGE_SIZE - 1,
+  );
   if (error) throw new Error("Unable to load investments awaiting activation");
   const items = data ?? [];
   const total = count ?? 0;
-  const slipsByInvestment = new Map<string, DepositSlip[]>();
-  if (items.length) {
-    const { data: slips } = await slipClient()
-      .from("deposit_slips")
-      .select("*")
-      .in(
-        "investment_id",
+  const slipsByInvestment = items.length
+    ? await readySlipsByInvestment(
+        slipClient(),
         items.map((item) => item.id),
       )
-      .eq("state", "ready")
-      .gt("expires_at", new Date().toISOString())
-      .order("created_at");
-    for (const slip of (slips ?? []) as DepositSlip[]) {
-      const group = slipsByInvestment.get(slip.investment_id) ?? [];
-      group.push(slip);
-      slipsByInvestment.set(slip.investment_id, group);
-    }
-  }
+    : new Map<string, DepositSlip[]>();
   return (
     <>
       <p className="eyebrow">Pending investment reservations</p>

@@ -8,74 +8,19 @@ import {
 } from "@/components/maturity-forms";
 import { PendingButton } from "@/components/ui/pending-button";
 import { requireAdmin } from "@/lib/auth";
-import {
-  cycleActualReturnUgx,
-  formatBpsPercent,
-} from "@/lib/actual-returns";
+import { formatBpsPercent } from "@/lib/actual-returns";
 import { dateTime, enumLabel, ugx } from "@/lib/format";
 import {
-  safeFulfilledSplits,
   UNAVAILABLE_MATURITY_AMOUNTS,
   maturityChoiceLabel,
-  maturityInstructionTerms,
 } from "@/lib/maturity";
-import { decryptPayoutReference } from "@/lib/security/crypto";
+import {
+  getMaturityHeldReasons,
+  listMaturityInstructions,
+  maturityInstructionFacts,
+  revealDestination,
+} from "@/lib/queries/maturity";
 import { createAdminClient } from "@/lib/supabase/admin";
-
-type DestinationReveal = {
-  channel: string;
-  provider_label: string;
-  account_name: string;
-  account_last_four: string | null;
-  reference: string | null;
-};
-
-function toBuffer(value: string | null): Buffer | null {
-  if (!value) return null;
-  const hex = value.startsWith("\\x") ? value.slice(2) : value;
-  return Buffer.from(hex, "hex");
-}
-
-// Authorized reveal: this AAL2-gated console decrypts the partner's saved
-// payout destination so the admin can see where to send the money and
-// verify it before marking a payout fulfilled.
-async function revealDestination(
-  destination: {
-    channel: string;
-    provider_label: string;
-    account_name: string;
-    account_last_four: string | null;
-    account_ref_ciphertext: string | null;
-    account_ref_iv: string | null;
-    account_ref_auth_tag: string | null;
-    key_version: number | null;
-  } | null,
-): Promise<DestinationReveal | null> {
-  if (!destination) return null;
-  const ciphertext = toBuffer(destination.account_ref_ciphertext);
-  const iv = toBuffer(destination.account_ref_iv);
-  const authTag = toBuffer(destination.account_ref_auth_tag);
-  let reference: string | null = null;
-  if (ciphertext && iv && authTag && destination.key_version != null) {
-    try {
-      reference = decryptPayoutReference({
-        ciphertext,
-        iv,
-        authTag,
-        keyVersion: destination.key_version,
-      });
-    } catch {
-      reference = null;
-    }
-  }
-  return {
-    channel: destination.channel,
-    provider_label: destination.provider_label,
-    account_name: destination.account_name,
-    account_last_four: destination.account_last_four,
-    reference,
-  };
-}
 
 export const metadata: Metadata = { title: "Maturity instructions" };
 
@@ -90,47 +35,13 @@ export default async function AdminMaturitiesPage({
   const parsedPage = Number(params?.page ?? 1);
   const page = Number.isSafeInteger(parsedPage) && parsedPage > 0 ? parsedPage : 1;
   const pageSize = 25;
-  // The investment FK prevents orphans; !inner applies pending source filters.
-  // The filtered empty embed lets History include legacy reported-paid
-  // instructions even when their instruction status was never fulfilled.
-  let query = admin.from("maturity_instructions").select(
-    "*,profiles!maturity_instructions_investor_id_fkey(legal_name,email),investments!maturity_instructions_investment_id_fkey!inner(investment_accounts(name),principal_ugx,projected_return_ugx,maturity_date,payout_basis,source_cycle:investment_cycles(name,actual_return_bps,legacy_settlement)),paid_investment:investments!maturity_instructions_investment_id_fkey(),investment_cycles!maturity_instructions_target_cycle_id_fkey(name),payout_destinations!maturity_instructions_payout_destination_id_fkey(channel,provider_label,account_name,account_last_four,account_ref_ciphertext,account_ref_iv,account_ref_auth_tag,key_version)",
-    { count: "exact" },
-  );
-  if (tab === "history") {
-    query = query.eq("paid_investment.payout_basis", "reported_paid")
-      .or("status.eq.fulfilled,paid_investment.not.is.null");
-  } else {
-    query = query.in("status", ["requested", "processing"])
-      .neq("investments.payout_basis", "reported_paid")
-      .gt(tab === "withdrawals" ? "projected_payout_ugx" : "projected_reinvest_ugx", 0);
-  }
-  const { data, count, error } = await query
-    .order("created_at", { ascending: tab !== "history" })
-    .order("id", { ascending: true })
-    .range((page - 1) * pageSize, page * pageSize - 1);
+  const { items, count, error } = await listMaturityInstructions(admin, {
+    tab,
+    from: (page - 1) * pageSize,
+    to: page * pageSize - 1,
+  });
   if (error) throw new Error("Unable to load maturity instructions.");
-  const items = data ?? [];
-  const heldAudits = items.some((item) => item.needs_resolution)
-    ? ((
-        await admin
-          .from("audit_events")
-          .select("entity_id,metadata,created_at")
-          .eq("action", "maturity_instruction.held")
-          .in(
-            "entity_id",
-            items
-              .filter((item) => item.needs_resolution)
-              .map((item) => item.id),
-          )
-          .order("created_at", { ascending: false })
-      ).data ?? [])
-    : [];
-  const heldReason = (instructionId: string) => {
-    const entry = heldAudits.find((audit) => audit.entity_id === instructionId);
-    const metadata = entry?.metadata as { reason?: string } | null;
-    return metadata?.reason ?? null;
-  };
+  const heldReason = await getMaturityHeldReasons(admin, items);
   return (
     <>
       <p className="eyebrow">Maturity review</p>
@@ -165,45 +76,32 @@ export default async function AdminMaturitiesPage({
       <p><Link href="/admin/maturities/offline">Offline authorizations for unclaimed imported partners</Link></p>
       {await Promise.all(
         items.map(async (item) => {
-          const partner = Array.isArray(item.profiles)
-            ? item.profiles[0]
-            : item.profiles;
-          const source = Array.isArray(item.investments)
-            ? item.investments[0]
-            : item.investments;
-          const alreadyPaid = source?.payout_basis === "reported_paid";
-          const target = Array.isArray(item.investment_cycles)
-            ? item.investment_cycles[0]
-            : item.investment_cycles;
-          const destinationRow = Array.isArray(item.payout_destinations)
-            ? item.payout_destinations[0]
-            : item.payout_destinations;
+          // Authorized reveal: this AAL2-gated console decrypts the
+          // partner's saved payout destination so the admin can see where to
+          // send the money and verify it before marking a payout fulfilled.
+          const {
+            partner,
+            source,
+            alreadyPaid,
+            target,
+            destinationRow,
+            instructionTerms,
+            sourceCycle,
+            cycleRoi,
+            actualReturnPending,
+            awaitingConfirmation,
+            customBasis,
+            proposal,
+            acceptedAmounts,
+            actualReturn,
+            canSaveDestination,
+            canBeginProcessing,
+            canFulfill,
+            canReopen,
+          } = maturityInstructionFacts(item);
           const destination = alreadyPaid
             ? null
             : await revealDestination(destinationRow ?? null);
-          const instructionTerms = maturityInstructionTerms(
-            item.choice,
-            item.requested_withdrawal_ugx,
-          );
-          const sourceCycle = source
-            ? Array.isArray(source.source_cycle)
-              ? source.source_cycle[0]
-              : source.source_cycle
-            : null;
-          const cycleRoi =
-            source && sourceCycle?.actual_return_bps != null
-              ? cycleActualReturnUgx(
-                  source.principal_ugx,
-                  sourceCycle.actual_return_bps,
-                )
-              : null;
-          const actualReturnPending =
-            !alreadyPaid &&
-            sourceCycle?.actual_return_bps == null &&
-            !sourceCycle?.legacy_settlement;
-          const awaitingConfirmation =
-            item.proposed_actual_roi_ugx != null &&
-            item.confirmed_actual_roi_ugx !== item.proposed_actual_roi_ugx;
           return (
             <article
               className="card"
@@ -261,47 +159,22 @@ export default async function AdminMaturitiesPage({
                   Cycles page; fulfillment is blocked until then.
                 </p>
               )}
-              {!alreadyPaid &&
-                item.proposed_actual_roi_ugx != null &&
-                source &&
-                (() => {
-                  const split = safeFulfilledSplits(
-                    Number(source.principal_ugx),
-                    Number(item.proposed_actual_roi_ugx),
-                    item.choice,
-                    item.requested_withdrawal_ugx == null
-                      ? undefined
-                      : {
-                          requestedWithdrawalUgx: Number(
-                            item.requested_withdrawal_ugx,
-                          ),
-                          projectedPayoutUgx: Number(item.projected_payout_ugx),
-                          projectedReinvestUgx: Number(
-                            item.projected_reinvest_ugx,
-                          ),
-                          projectedTotalUgx:
-                            Number(item.projected_payout_ugx) +
-                            Number(item.projected_reinvest_ugx),
-                        },
-                  );
-                  if (!split)
-                    return (
-                      <p className="notice">{UNAVAILABLE_MATURITY_AMOUNTS}</p>
-                    );
-                  return (
-                    <p>
-                      Proposed payout {ugx(split.payoutUgx)} · proposed
-                      reinvestment {ugx(split.reinvestUgx)}
-                    </p>
-                  );
-                })()}
+              {proposal &&
+                (proposal.split ? (
+                  <p>
+                    Proposed payout {ugx(proposal.split.payoutUgx)} · proposed
+                    reinvestment {ugx(proposal.split.reinvestUgx)}
+                  </p>
+                ) : (
+                  <p className="notice">{UNAVAILABLE_MATURITY_AMOUNTS}</p>
+                ))}
               {alreadyPaid && (
                 <p className="notice">
                   This investment was reported paid. Withdrawal and reinvestment
                   processing are unavailable.
                 </p>
               )}
-              {!alreadyPaid && item.status === "requested" && !item.payout_destination_id && Number(item.projected_payout_ugx) > 0 && (
+              {canSaveDestination && (
                 <AdminPayoutDestinationForm instructionId={item.id} />
               )}
               {destination && (
@@ -337,9 +210,7 @@ export default async function AdminMaturitiesPage({
                   paid or reinvested.
                 </p>
               )}
-              {!alreadyPaid &&
-                item.status === "requested" &&
-                !item.needs_resolution && (
+              {canBeginProcessing && (
                   <form action={beginMaturityProcessing}>
                     <input type="hidden" name="instructionId" value={item.id} />
                     <PendingButton variant="secondary" pendingLabel="Working…">
@@ -347,53 +218,19 @@ export default async function AdminMaturitiesPage({
                     </PendingButton>
                   </form>
                 )}
-              {!alreadyPaid &&
-                item.status === "processing" &&
-                !item.needs_resolution &&
-                !actualReturnPending &&
-                !awaitingConfirmation &&
-                source && (
+              {canFulfill && source && (
                   <MaturityFulfillmentForm
                     instructionId={item.id}
                     partnerName={partner?.legal_name ?? "Unknown partner"}
                     principalUgx={Number(source.principal_ugx)}
                     choice={item.choice}
                     targetCycleName={target?.name}
-                    acceptedAmounts={{
-                      payoutUgx: Number(item.projected_payout_ugx),
-                      reinvestUgx: Number(item.projected_reinvest_ugx),
-                      proposedRoiUgx: item.proposed_actual_roi_ugx,
-                      confirmedRoiUgx: item.confirmed_actual_roi_ugx,
-                      acceptedOnCurrentRate: item.amount_basis === "actual" &&
-                        sourceCycle?.actual_return_bps != null &&
-                        item.basis_actual_return_bps === sourceCycle.actual_return_bps,
-                    }}
-                    customBasis={
-                      item.requested_withdrawal_ugx == null
-                        ? undefined
-                        : {
-                            requestedWithdrawalUgx: Number(item.requested_withdrawal_ugx),
-                            projectedPayoutUgx: Number(item.projected_payout_ugx),
-                            projectedReinvestUgx: Number(item.projected_reinvest_ugx),
-                            projectedTotalUgx:
-                              Number(item.projected_payout_ugx) +
-                              Number(item.projected_reinvest_ugx),
-                          }
-                    }
-                    actualReturn={
-                      cycleRoi != null && sourceCycle?.actual_return_bps != null
-                        ? {
-                            kind: "cycle",
-                            actualRoiUgx: cycleRoi,
-                            actualReturnBps: sourceCycle.actual_return_bps,
-                          }
-                        : { kind: "legacy" }
-                    }
+                    acceptedAmounts={acceptedAmounts}
+                    customBasis={customBasis}
+                    actualReturn={actualReturn}
                   />
                 )}
-              {!alreadyPaid &&
-                item.status === "processing" &&
-                item.needs_resolution && (
+              {canReopen && (
                   <>
                     {heldReason(item.id) && (
                       <p className="notice">

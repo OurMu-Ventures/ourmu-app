@@ -1,16 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { loadReportData } from "@/lib/admin-report";
+import type { loadReportData } from "@/lib/admin-report";
 import { requireAdmin } from "@/lib/auth";
 import { count, date, monthYear, percent, ugx } from "@/lib/format";
-import {
-  change,
-  monthlyTrend,
-  periodMetrics,
-  TREND_COLUMNS,
-  type ReportView,
-} from "@/lib/report-metrics";
-import { reportPeriod, reportSince } from "@/lib/report-period";
+import { loadReportFor, reportFigures } from "@/lib/queries/reports";
+import { change, TREND_COLUMNS, type ReportView } from "@/lib/report-metrics";
+import { reportPeriod } from "@/lib/report-period";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 // One headline figure, linked to the records behind it, with the comparison
@@ -54,7 +49,7 @@ export default async function ReportsPage({
   const period = reportPeriod(await searchParams);
   const data = period.invalid
     ? null
-    : await loadReportData(createAdminClient(), reportSince(period));
+    : await loadReportFor(createAdminClient(), period);
   const range = `from=${period.from}&to=${period.to}`;
   const details = (view: ReportView) =>
     `/admin/reports/details?view=${view}&${range}`;
@@ -131,17 +126,8 @@ function Report({
   details: (view: ReportView) => string;
   range: string;
 }) {
-  const now = periodMetrics(data, period.from, period.to);
-  const before = periodMetrics(data, period.previousFrom, period.previousTo);
-  const trend = monthlyTrend(data, 12, period.today);
-  // Cash is only in the portal from its first recorded movement. A period
-  // that starts earlier leaves that cash out, and a comparison that starts
-  // earlier would set a full period against a part of one.
-  const cashRecordsMissing =
-    !data.cashRecordsFrom || period.from < data.cashRecordsFrom;
-  const cashComparable =
-    !!data.cashRecordsFrom && period.previousFrom >= data.cashRecordsFrom;
-  const cashBefore = cashComparable ? before : null;
+  const { now, before, trend, cashRecordsMissing, cashComparable, cashBefore } =
+    reportFigures(data, period);
   return (
     <>
       <div className="report-summary">

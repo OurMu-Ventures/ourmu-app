@@ -7,8 +7,12 @@ import { z } from "zod";
 import { DepositAllocationForm } from "@/components/DepositAllocationForm";
 import { requireAdmin } from "@/lib/auth";
 import { kampalaDateOfIso } from "@/lib/cycle-assignment";
-import { effectiveInvestmentLimit } from "@/lib/investment-limits";
 import { date, dateTime, ugx } from "@/lib/format";
+import {
+  listDepositPartners,
+  loadDepositReview,
+  recentBankDeposits,
+} from "@/lib/queries/deposits";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 const one = <T,>(value: T | T[] | null | undefined) =>
@@ -35,20 +39,8 @@ export default async function AdminDepositsPage({
 
   const [{ data: partners, error: partnerError }, { data: deposits, error: depositError }] =
     await Promise.all([
-      admin
-        .from("profiles")
-        .select("id,legal_name,email,is_test")
-        .eq("role", "investor")
-        .eq("access_status", "active")
-        .order("legal_name")
-        .limit(1000),
-      admin
-        .from("bank_deposits")
-        .select(
-          "id,bank_reference,received_amount_ugx,received_date,received_at,posted_at,authorization_method,authorized_on,evidence_reference,allocation_count,is_test,investor:profiles!bank_deposits_investor_id_fkey(legal_name),poster:profiles!bank_deposits_posted_by_fkey(legal_name),investment_cycles(name),bank_receipts(investment_id,received_amount_ugx,allocation_kind,deposit_line,investments(investment_accounts(name)))",
-        )
-        .order("posted_at", { ascending: false })
-        .limit(25),
+      listDepositPartners(admin),
+      recentBankDeposits(admin).limit(25),
     ]);
   if (partnerError || depositError)
     throw new Error(
@@ -60,79 +52,19 @@ export default async function AdminDepositsPage({
 
   let review: React.ReactNode = null;
   if (partner && paid.success) {
-    const dayStart = new Date(`${paid.data}T00:00:00+03:00`).toISOString();
-    const nextDay = new Date(
-      Date.parse(`${paid.data}T00:00:00+03:00`) + 86_400_000,
-    ).toISOString();
-    // Same rule as the database: a cycle intersecting the Uganda payment day.
-    const { data: cycles, error: cycleError } = await admin
-      .from("investment_cycles")
-      .select(
-        "id,name,status,opens_at,closes_at,maturity_date,capacity_ugx,projected_return_bps,agreement_versions(id,version,title,template_markdown,content_hash,is_legally_approved,published_at)",
-      )
-      .eq("record_origin", "portal")
-      .lt("opens_at", nextDay)
-      .gt("closes_at", dayStart)
-      .limit(2);
-    if (cycleError) throw new Error("Unable to load cycles");
-    const cycle = cycles?.length === 1 ? cycles[0] : null;
-    if (paid.data > today) {
+    const found = await loadDepositReview(admin, partner.id, paid.data, today);
+    if (found.status === "future") {
       review = <p className="notice">The payment date cannot be in the future.</p>;
-    } else if (!cycle) {
+    } else if (found.status !== "ready") {
       review = (
         <p className="notice" role="alert">
-          {cycles?.length
+          {found.status === "several_cycles"
             ? "More than one cycle covers this payment date. Ask staff to reconcile the cycle boundaries first."
             : "No investment cycle covers this payment date."}
         </p>
       );
     } else {
-      const agreement = one(cycle.agreement_versions);
-      const [
-        { data: accounts },
-        { data: reservations },
-        { data: partnerRows },
-        { data: cycleRows },
-        { data: profile },
-      ] = await Promise.all([
-        admin
-          .from("investment_accounts")
-          .select("id,name,is_default")
-          .eq("investor_id", partner.id)
-          .is("archived_at", null)
-          .order("is_default", { ascending: false })
-          .order("name"),
-        admin
-          .from("investments")
-          .select("id,principal_ugx,requested_at,account_id,investment_accounts(name)")
-          .eq("investor_id", partner.id)
-          .eq("cycle_id", cycle.id)
-          .eq("status", "reserved")
-          .eq("record_origin", "portal")
-          .order("requested_at"),
-        admin
-          .from("investments")
-          .select("principal_ugx")
-          .eq("investor_id", partner.id)
-          .eq("cycle_id", cycle.id)
-          .in("status", ["reserved", "active"]),
-        admin
-          .from("investments")
-          .select("principal_ugx")
-          .eq("cycle_id", cycle.id)
-          .eq("is_test", false)
-          .in("status", ["reserved", "active"]),
-        admin
-          .from("profiles")
-          .select("investment_limit_ugx,kyc_status")
-          .eq("id", partner.id)
-          .maybeSingle(),
-      ]);
-      const sum = (rows: { principal_ugx: number }[] | null) =>
-        (rows ?? []).reduce((total, row) => total + Number(row.principal_ugx), 0);
-      const limit = effectiveInvestmentLimit(profile?.investment_limit_ugx);
-      // eslint-disable-next-line react-hooks/purity -- closure checked on the authenticated server render
-      const closed = Date.parse(cycle.closes_at) <= Date.now();
+      const { cycle, agreement, closed } = found;
       review = (
         <>
           <h3>{cycle.name}</h3>
@@ -144,12 +76,12 @@ export default async function AdminDepositsPage({
               " A payment received inside the cycle can be posted after it closes."}
           </p>
           <p className="muted">
-            Partner limit {ugx(limit)} · already in this cycle{" "}
-            {ugx(sum(partnerRows))} across all accounts · cycle capacity used{" "}
-            {ugx(sum(cycleRows))} of {ugx(Number(cycle.capacity_ugx ?? 0))}
+            Partner limit {ugx(found.partnerLimitUgx)} · already in this cycle{" "}
+            {ugx(found.partnerInCycleUgx)} across all accounts · cycle capacity used{" "}
+            {ugx(found.cycleUsedUgx)} of {ugx(Number(cycle.capacity_ugx ?? 0))}
             {partner.is_test ? " (test partner: capacity exempt)" : ""}.
           </p>
-          {agreement?.is_legally_approved && agreement.published_at ? (
+          {agreement ? (
             <>
               <p>
                 Cycle agreement <strong>{agreement.version}</strong> ({agreement.title}).
@@ -169,14 +101,13 @@ export default async function AdminDepositsPage({
                 agreementHash={agreement.content_hash}
                 receivedDate={paid.data}
                 today={today}
-                accounts={(accounts ?? []).map(({ id, name }) => ({ id, name }))}
-                reservations={(reservations ?? []).map((item) => ({
-                  id: item.id,
-                  accountId: item.account_id ?? "",
-                  accountName: one(item.investment_accounts)?.name ?? "Main Account",
-                  amount: String(item.principal_ugx),
-                  requested: date(kampalaDateOfIso(item.requested_at)),
-                }))}
+                accounts={found.accounts}
+                reservations={found.reservations.map(
+                  ({ requestedAt, ...item }) => ({
+                    ...item,
+                    requested: date(kampalaDateOfIso(requestedAt)),
+                  }),
+                )}
               />
             </>
           ) : (

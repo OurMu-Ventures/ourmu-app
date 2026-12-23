@@ -87,6 +87,7 @@ export async function sendTransactionalEmail(input: {
   detail?: string;
   maturityNotice?: MaturityNoticeInput;
   activationReceipt?: import("@/lib/email/template").ActivationReceiptInput;
+  agentConfirmation?: import("@/lib/email/template").AgentConfirmationInput;
   attachments?: { filename: string; content: Buffer | Uint8Array | string }[];
   idempotencyKey?: string;
   signal?: AbortSignal;

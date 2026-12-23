@@ -2,6 +2,10 @@ import type { Metadata } from "next";
 import { ImportAcceptanceForm } from "@/components/forms";
 import { requireAdmin } from "@/lib/auth";
 import { dateTime, enumLabel, ugx } from "@/lib/format";
+import {
+  listImportBatches,
+  listLegacyMonthlySummaries,
+} from "@/lib/queries/imports";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const metadata: Metadata = { title: "Data imports" };
@@ -10,14 +14,8 @@ export default async function ImportsPage() {
   await requireAdmin();
   const admin = createAdminClient();
   const [{ data: batches, error: batchesError }, { data: summaries }] = await Promise.all([
-    admin
-      .from("import_batches")
-      .select("*")
-      .order("created_at", { ascending: false }),
-    admin
-      .from("legacy_monthly_financial_summaries")
-      .select("*")
-      .order("month_start", { ascending: true }),
+    listImportBatches(admin),
+    listLegacyMonthlySummaries(admin),
   ]);
   return (
     <>
