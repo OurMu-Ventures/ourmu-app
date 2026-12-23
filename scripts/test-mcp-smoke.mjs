@@ -51,6 +51,7 @@ const REDIRECT = `http://127.0.0.1:${CALLBACK_PORT}/callback`;
 // A second address the app registers, on a host nobody approved. Nothing
 // listens there: the test only checks that no code is ever sent to it.
 const OTHER_REDIRECT = "https://unlisted.example.test/callback";
+const otherRedirectOrigin = new URL(OTHER_REDIRECT).origin;
 const MCP = `${APP}/api/mcp`;
 
 const LOCAL_HOSTS = new Set(["127.0.0.1", "localhost"]);
@@ -482,13 +483,13 @@ async function connect(
   await context.close();
   const code = callback.searchParams.get("code");
   if (!code || callback.searchParams.get("state") !== request.state) {
-    throw new Error(`${person.label}: no code came back (${callback.search})`);
+    throw new Error(
+      `${person.label}: authorization callback has no code or the state did not match`,
+    );
   }
   const tokens = await exchangeCode(clientId, code, request.verifier);
   if (!tokens.access_token) {
-    throw new Error(
-      `${person.label}: token exchange failed: ${JSON.stringify(tokens)}`,
-    );
+    throw new Error(`${person.label}: token exchange returned no access token`);
   }
   return {
     token: tokens.access_token,
@@ -967,7 +968,6 @@ try {
     ownRow.length === 1 &&
       Array.isArray(viaOauthRows) &&
       viaOauthRows.length === 0,
-    `session ${ownRow.length} row(s); OAuth ${viaOauth.status} ${JSON.stringify(viaOauthRows)}`,
   );
   const accountRows = await (
     await rest(partnerToken, "/rest/v1/investment_accounts?select=id")
@@ -981,7 +981,6 @@ try {
       accountRows.length === 0 &&
       Array.isArray(adminRows) &&
       adminRows.length === 0,
-    `accounts ${JSON.stringify(accountRows)}; admin profiles ${JSON.stringify(adminRows)}`,
   );
   const patched = await rest(
     partnerToken,
@@ -1005,7 +1004,6 @@ try {
     patched.status >= 400 || patchedBody === "[]"
       ? stillNamed.legal_name === "Smoke partner"
       : false,
-    `${patched.status} ${patchedBody}`,
   );
   const pdfPath = `smoke/${stamp}.pdf`;
   const uploaded = await service.storage
@@ -1028,7 +1026,6 @@ try {
   check(
     "Storage: an administrator's browser session can read a file, their OAuth token cannot",
     bySession.status === 200 && byOauth.status >= 400,
-    `session ${bySession.status}; OAuth ${byOauth.status} ${(await byOauth.text()).slice(0, 120)}`,
   );
   const upload = await rest(
     partnerToken,
@@ -1042,7 +1039,6 @@ try {
   check(
     "Storage: the OAuth token cannot upload",
     upload.status >= 400,
-    `${upload.status} ${(await upload.text()).slice(0, 120)}`,
   );
   await service.storage.from("agreements").remove([pdfPath]);
 
@@ -1250,7 +1246,6 @@ try {
     Boolean(partnerLink.refreshToken) &&
       refreshedAfterRevoke.status >= 400 &&
       !refreshedAfterRevoke.json.access_token,
-    `${refreshedAfterRevoke.status} ${JSON.stringify(refreshedAfterRevoke.json).slice(0, 200)}`,
   );
 
   section("Approving again after a revocation");
@@ -1287,7 +1282,6 @@ try {
   check(
     "a refreshed token of the new approval keeps working",
     withRefreshed?.answer.status === "ok",
-    `${refreshed.status} ${withRefreshed?.text ?? JSON.stringify(refreshed.json).slice(0, 200)}`,
   );
 
   section("Silent consent only for the approved address");
@@ -1308,9 +1302,8 @@ try {
     otherAddress.screen.includes("unlisted.example.test") &&
       otherAddress.screen.includes("We do not recognise this app") &&
       otherAddress.visited.every(
-        (url) => !url.startsWith("https://unlisted.example.test"),
+        (url) => new URL(url).origin !== otherRedirectOrigin,
       ),
-    `${otherAddress.screen.slice(0, 300)} | ${otherAddress.visited.join(" ")}`,
   );
 } catch (error) {
   check(`the run stopped: ${error?.message ?? error}`, false, error?.stack);
