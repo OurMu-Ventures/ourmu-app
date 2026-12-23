@@ -161,10 +161,19 @@ const NOT_SAVED = fail(
   "Could not save this file. Use a valid photo or unencrypted PDF up to 2 MiB, and check the reservation is still pending.",
 );
 
+const NOT_CHECKED = fail(
+  "deposit_slip_not_checked",
+  "Could not check this file just now. Please try again.",
+  { retryable: true },
+);
+
 /**
  * The gate for every upload: reads the stored file back, checks its size and
  * that it really is the photo or PDF it claims to be, and only then marks the
- * slip ready. Anything else discards the slip.
+ * slip ready. A file that fails the check, or whose reservation has closed, is
+ * discarded. When storage or the database cannot answer, the slip is left as
+ * it is: another attempt may succeed or may already have attached it, and the
+ * scheduled cleanup removes slips nobody finishes.
  */
 export async function finalizeDepositSlip(
   ctx: InvestorCtx,
@@ -186,19 +195,7 @@ export async function finalizeDepositSlip(
     return attached;
   if (d?.state !== "uploading")
     return fail("upload_unavailable", "Upload unavailable.");
-  try {
-    const { data: file, error } = await db.storage
-      .from("deposit-slips")
-      .download(d.path);
-    if (error || !file || file.size !== d.bytes)
-      throw new Error("Incomplete upload.");
-    await validateDepositSlip(new Uint8Array(await file.arrayBuffer()), d.mime);
-    const { data: finished, error: finishError } = await db.rpc(
-      "finalize_deposit_slip",
-      { p_id: input.slipId, p_investor: ctx.userId },
-    );
-    if (finishError || !finished) throw new Error("Reservation changed.");
-  } catch {
+  const discard = async () => {
     await db
       .from("deposit_slips")
       .update({ state: "deleting" })
@@ -207,6 +204,32 @@ export async function finalizeDepositSlip(
       .eq("investor_id", ctx.userId)
       .eq("state", "uploading");
     return NOT_SAVED;
+  };
+  let bytes: Uint8Array;
+  try {
+    const { data: file, error } = await db.storage
+      .from("deposit-slips")
+      .download(d.path);
+    if (error || !file) return NOT_CHECKED;
+    bytes = new Uint8Array(await file.arrayBuffer());
+  } catch {
+    return NOT_CHECKED;
+  }
+  if (bytes.length !== d.bytes) return discard();
+  try {
+    await validateDepositSlip(bytes, d.mime);
+  } catch {
+    return discard();
+  }
+  try {
+    const { data: finished, error } = await db.rpc("finalize_deposit_slip", {
+      p_id: input.slipId,
+      p_investor: ctx.userId,
+    });
+    if (error) return NOT_CHECKED;
+    if (!finished) return discard();
+  } catch {
+    return NOT_CHECKED;
   }
   return attached;
 }
@@ -322,8 +345,9 @@ export async function reserveDepositSlipUpload(
 
 /**
  * Attaches a file sent inline: reserves a place, stores the bytes, and runs
- * the same finalize gate as every other upload. A file that fails any step
- * is discarded.
+ * the same finalize gate as every other upload. A file that fails the check
+ * is discarded; one that could not be checked yet stays stored, and the answer
+ * names the slip to finalize so that nobody uploads it twice.
  */
 export async function uploadDepositSlip(
   ctx: InvestorCtx,
@@ -364,7 +388,13 @@ export async function uploadDepositSlip(
     investmentId: input.investmentId,
     slipId: slip.id,
   });
-  if (!finalized.ok) return finalized;
+  if (!finalized.ok)
+    return finalized.retryable
+      ? fail(
+          finalized.code,
+          `The file is stored but could not be checked just now. Do not upload it again: finalize slip ${slip.id} within 15 minutes.`,
+        )
+      : finalized;
   return ok("Deposit slip attached.", {
     slipId: slip.id,
     mime: input.mime,

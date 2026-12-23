@@ -121,7 +121,7 @@ create table private.mcp_grants (
 );
 comment on column private.mcp_grants.client_name is 'Name the client registered with. Untrusted: show redirect_host first.';
 comment on column private.mcp_grants.sessions_from is
-  'Start of the current approval: the first approval, or the latest approval after a revocation. A token whose Supabase Auth session began before this is refused, so approving again never revives tokens issued before a revocation.';
+  'Start of the current approval: the last time the person pressed Approve. A session is accepted only when its own authorization carries this value, so sessions of earlier approvals never inherit a later one.';
 comment on column private.mcp_grants.mfa_verified_at is
   'When the approving administrator passed a fresh two-factor challenge on the consent page. OAuth tokens are always aal1, so this is the only record of it.';
 create index mcp_grants_client_idx on private.mcp_grants (client_id);
@@ -414,10 +414,11 @@ $$;
 
 -- Record that the user approved this client. Called by the consent action only
 -- after Supabase has approved the authorization, and before the app receives
--- its code, so the session of this approval always begins after it. Approving
--- again clears an earlier revocation and moves sessions_from to now: sessions
--- from before the revocation stay refused. Approving a grant that is still
--- live (a new redirect address, a fresh two-factor check) keeps sessions_from.
+-- its code, so the session of this approval always begins after it. Every
+-- approval on the consent screen clears an earlier revocation and moves
+-- sessions_from to now, so sessions of earlier approvals are refused. They must
+-- not inherit this approval's two-factor check or redirect address. A silent
+-- reconnection does not come through here and keeps the approval period.
 -- An administrator's approval must come with a fresh two-factor challenge.
 create function public.mcp_upsert_grant(
   p_user_id uuid, p_client_id uuid, p_client_name text, p_redirect_host text,
@@ -454,7 +455,7 @@ begin
   on conflict (user_id, client_id) do update
     set client_name = excluded.client_name, redirect_host = excluded.redirect_host,
       approved_at = excluded.approved_at, mfa_verified_at = excluded.mfa_verified_at,
-      sessions_from = case when g.revoked_at is null then g.sessions_from else clock_timestamp() end,
+      sessions_from = clock_timestamp(),
       revoked_at = null, revoked_by = null, revoke_reason = null
   returning * into v_grant;
   insert into public.audit_events (actor_id, action, entity_type, entity_id, request_id, metadata)

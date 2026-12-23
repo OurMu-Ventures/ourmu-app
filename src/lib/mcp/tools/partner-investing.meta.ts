@@ -287,7 +287,7 @@ export const partnerFinalizeDepositSlip = defineToolMeta({
   emailCount: 0,
   title: "Check and attach an uploaded deposit slip",
   description:
-    "Checks the file sent to an upload URL and attaches it to the reservation. A file that fails is discarded.",
+    "Checks a stored file and attaches it to the reservation. A file that fails is discarded. If it could not be checked just now, call again with the same slip.",
   inputSchema: depositSlipInput,
 });
 

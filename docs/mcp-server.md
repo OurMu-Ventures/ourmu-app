@@ -34,14 +34,14 @@ These follow from the decision that an agent may do everything its account holde
 
 ## Switching it on
 
-Do the steps in this order. The database change must be in place before the application is deployed with agent access enabled.
+Do the steps in this order. The database change must be in place before the application is deployed, **even if agent access stays off**. Merging to `main` deploys the application, so apply the migrations before merging.
 
 ### 1. Database first
 
 1. In a hosted test project, confirm the migration owner can read `auth.oauth_authorizations`, reference `auth.sessions`, and create triggers on both tables. The session binding relies on Supabase Auth inserting the session and consuming the authorization in the same transaction. It was verified locally with GoTrue v2.199.0. A provider version that does not emit both events in the same transaction cannot open MCP sessions.
 2. Run `supabase db push --dry-run`, check that it lists `20261223140000_mcp_server.sql`, `20261223141000_mcp_consent_lookup.sql`, and `20261223142000_mcp_write_consistency.sql`, then run `supabase db push`. Apply them together.
 3. The migrations add private tables and server-only functions, and one rule on every table and on file storage that refuses agent tokens. They do not change what the portal does for browsers. Agent access stays off: the database switch starts off.
-4. The application can be deployed before or after this as long as `MCP_ENABLED` is not `true` yet.
+4. Only then deploy the application. Its ordinary screens already use the new database functions: saving bank instructions on Admin → Settings fails without `20261223142000_mcp_write_consistency.sql`. The application that is live now keeps working after the migrations.
 
 ### 2. Supabase Auth settings (dashboard)
 
@@ -107,6 +107,7 @@ What the consent screen does:
 - **Administrators** must already have passed two-factor and must type a fresh authenticator code to approve. They cannot approve an app from a host that is not on the trusted list.
 - **Deny** tells the app "no"; nothing is recorded.
 - Connecting the same app again while its approval is still in place continues without asking, but only when the app will send the person back to the exact same redirect URL they approved on a trusted host. An app asking to be sent anywhere else is shown the screen again (with the "unrecognised app" warning if the host is not on the trusted list), and an untrusted host is asked about every time.
+- Each time someone presses Approve, that app's earlier connections to the same account end. They cannot take on the new approval's two-factor check. Reconnecting without being asked does not end them.
 
 No real AI app has been connected yet: testing so far used a script that plays the app's part (see "Smoke test"). Connect each app to a preview deployment before telling partners about it.
 

@@ -387,14 +387,39 @@ select case when pg_temp.sessions_ready() then
     'the other app''s own session is accepted for its own grant')
   else skip('Auth session tables are not available here') end;
 
--- Approving a grant that is still live (a new address, a fresh two-factor
--- check) does not cut off the sessions it already has.
-update private.mcp_grants set sessions_from = now() - interval '2 hours'
-  where user_id = pg_temp.partner() and client_id = pg_temp.client2();
-select lives_ok($$select public.mcp_upsert_grant(pg_temp.partner(), pg_temp.client2(), 'Again', 'claude.com', false, gen_random_uuid())$$,
-  'a live grant is approved again');
-select is((select sessions_from from private.mcp_grants where user_id = pg_temp.partner() and client_id = pg_temp.client2()),
-  now() - interval '2 hours', 'approving a live grant keeps its approval period');
+-- A silent reconnection keeps the approval period, so it does not cut off the
+-- session the app already has.
+create function pg_temp.silent_approval() returns boolean language plpgsql as $$
+begin
+  insert into auth.oauth_authorizations (id, authorization_id, client_id, user_id, redirect_uri,
+    scope, resource, status, created_at, expires_at)
+  values (gen_random_uuid(), 'mcp-silent-fixture-001', pg_temp.client2(), pg_temp.partner(), 'https://claude.ai/cb',
+    'email', 'https://portal.test/api/mcp', 'approved', clock_timestamp(), now() + interval '10 minutes');
+  return public.mcp_record_oauth_approval(
+    'mcp-silent-fixture-001', pg_temp.partner(), pg_temp.client2(), 'Test Client', 'claude.ai',
+    'https://claude.ai/cb', 'https://portal.test/api/mcp', false, false, 30, gen_random_uuid());
+end;
+$$;
+select case when pg_temp.sessions_ready() then
+  ok(pg_temp.silent_approval(), 'a live grant reconnects without a new approval')
+  else skip('Auth session tables are not available here') end;
+select case when pg_temp.sessions_ready() then
+  is(pg_temp.resolve_with('5e000000-0000-4000-8000-000000000002'), 'ok',
+    'a silent reconnection leaves the existing session working')
+  else skip('Auth session tables are not available here') end;
+
+-- A partner who becomes an administrator and approves the same app with
+-- two-factor must not lift the session approved without it.
+update public.profiles set role = 'admin' where id = pg_temp.partner();
+select lives_ok($$select public.mcp_upsert_grant(pg_temp.partner(), pg_temp.client2(), 'Again', 'claude.com', true, gen_random_uuid())$$,
+  'a live grant is approved again, now with two-factor');
+select is(public.mcp_resolve_grant(pg_temp.partner(), pg_temp.client2(), 30) #>> '{grant,mfa_fresh}', 'true',
+  'the new approval is two-factor fresh');
+select case when pg_temp.sessions_ready() then
+  is(pg_temp.resolve_with('5e000000-0000-4000-8000-000000000002'), 'session_ended',
+    'a session of the earlier approval does not inherit the two-factor check')
+  else skip('Auth session tables are not available here') end;
+update public.profiles set role = 'investor' where id = pg_temp.partner();
 
 -- Revoking ends that app's sessions for that person at Supabase Auth, and
 -- nobody else's.

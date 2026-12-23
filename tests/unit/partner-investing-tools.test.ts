@@ -1370,6 +1370,93 @@ describe("deposit slips", () => {
     ]);
   });
 
+  it.each([
+    ["storage answers with an error", { download: { data: null, error: { message: "timeout" } } }],
+    ["the finalize answer is lost", { finalize: { data: null, error: { message: "timeout" } } }],
+  ] as const)("keeps the upload for another try when %s", async (_, failure) => {
+    const bytes = await png();
+    const { db, queries } = fakeDb({
+      tables: {
+        investments: reservation,
+        deposit_slips: { ...slip, state: "uploading", bytes: bytes.length },
+      },
+      rpcs: {
+        finalize_deposit_slip:
+          "finalize" in failure ? failure.finalize : { data: true, error: null },
+      },
+      storage: {
+        download: () =>
+          "download" in failure
+            ? failure.download
+            : { data: new Blob([new Uint8Array(bytes)]), error: null },
+      },
+    });
+    const result = await toolNamed("partner_finalize_deposit_slip")!.handler(
+      testContext("partner", { db }),
+      { investmentId: INVESTMENT, slipId: SLIP },
+      call,
+    );
+    expect(result).toMatchObject({
+      ok: false,
+      code: "deposit_slip_not_checked",
+      retryable: true,
+    });
+    expect(
+      queries.flatMap((query) => query.calls).some((entry) => entry.method === "update"),
+    ).toBe(false);
+  });
+
+  it("discards the upload when the database says the reservation has closed", async () => {
+    const bytes = await png();
+    const { db, queries } = fakeDb({
+      tables: {
+        investments: reservation,
+        deposit_slips: { ...slip, state: "uploading", bytes: bytes.length },
+      },
+      rpcs: { finalize_deposit_slip: { data: false, error: null } },
+      storage: {
+        download: () => ({ data: new Blob([new Uint8Array(bytes)]), error: null }),
+      },
+    });
+    const result = await toolNamed("partner_finalize_deposit_slip")!.handler(
+      testContext("partner", { db }),
+      { investmentId: INVESTMENT, slipId: SLIP },
+      call,
+    );
+    expect(result).toMatchObject({ ok: false, code: "deposit_slip_not_saved" });
+    expect(queries.at(-1)!.calls[0]).toStrictEqual({
+      method: "update",
+      args: [{ state: "deleting" }],
+    });
+  });
+
+  it("names the stored slip when an inline upload could not be checked yet", async () => {
+    vi.stubEnv("DEPOSIT_SLIPS_ENABLED", "true");
+    const bytes = await png();
+    const uploading = { ...slip, state: "uploading", bytes: bytes.length };
+    const { db } = fakeDb({
+      tables: { investments: reservation, deposit_slips: uploading },
+      rpcs: { reserve_deposit_slip: { data: uploading, error: null } },
+      storage: {
+        upload: () => ({ data: {}, error: null }),
+        download: () => ({ data: null, error: { message: "timeout" } }),
+      },
+    });
+    const result = await toolNamed("partner_upload_deposit_slip")!.handler(
+      testContext("partner", { db }),
+      {
+        investmentId: INVESTMENT,
+        mime: "image/png",
+        contentBase64: bytes.toString("base64"),
+      },
+      call,
+    );
+    // Not retryable: the same call again would store a second copy.
+    expect(result).toMatchObject({ ok: false, code: "deposit_slip_not_checked" });
+    expect(result).not.toHaveProperty("retryable");
+    expect(result.message).toContain(SLIP);
+  });
+
   it("returns success for a retry after the slip is ready without reading the file again", async () => {
     const { db, rpcs, stored } = fakeDb({
       tables: {
