@@ -1,6 +1,8 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
+import { z } from "zod";
 
 import { requireAdmin, requireInvestor } from "@/lib/auth";
 import { webContext } from "@/lib/commands/context";
@@ -123,6 +125,68 @@ export async function fulfillMaturityInstruction(
       parsed.data,
     ),
   );
+}
+
+const inPersonConfirmationInput = z.object({
+  instructionId: z.uuid(),
+  expectedUpdatedAt: z.iso.datetime({ offset: true }),
+  targetCycleId: z.uuid(),
+  reinvestUgx: z.string().regex(/^\d+(?:\.\d{1,2})?$/).transform(Number)
+    .refine((amount) => Number.isFinite(amount) && amount > 0),
+  confirmedOn: z.iso.date(),
+  staffWitness: z.string().trim().min(3).max(160),
+  evidenceReference: z.string().trim().min(5).max(500),
+  attested: z.literal("yes"),
+});
+
+export async function recordInPersonMaturityConfirmation(
+  _: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const profile = await requireAdmin();
+  const parsed = inPersonConfirmationInput.safeParse({
+    instructionId: formData.get("instructionId"),
+    expectedUpdatedAt: formData.get("expectedUpdatedAt"),
+    targetCycleId: formData.get("targetCycleId"),
+    reinvestUgx: formData.get("reinvestUgx"),
+    confirmedOn: formData.get("confirmedOn"),
+    staffWitness: formData.get("staffWitness"),
+    evidenceReference: formData.get("evidenceReference"),
+    attested: formData.get("attested"),
+  });
+  if (!parsed.success)
+    return { ok: false, message: "Enter the confirmation date, witness and evidence reference, and verify the partner’s consent." };
+
+  const ctx = webContext.admin(profile, { createAdminClient, createClient, requestId });
+  if (!(await ctx.mfa()))
+    return { ok: false, message: "Complete administrator two-factor authentication first." };
+
+  const input = parsed.data;
+  const { error } = await ctx.db.rpc("record_in_person_maturity_confirmation", {
+    p_admin_id: ctx.userId,
+    p_admin_aal2: true,
+    p_instruction_id: input.instructionId,
+    p_expected_updated_at: input.expectedUpdatedAt,
+    p_target_cycle_id: input.targetCycleId,
+    p_reinvest_ugx: input.reinvestUgx,
+    p_confirmed_on: input.confirmedOn,
+    p_staff_witness: input.staffWitness,
+    p_evidence_reference: input.evidenceReference,
+    p_request_id: ctx.newRequestId(),
+  });
+  if (error)
+    return {
+      ok: false,
+      message: error.code === "40001" || error.code === "23514" || error.code === "22023"
+        ? error.message
+        : "The in-person confirmation could not be recorded.",
+    };
+
+  revalidatePath("/admin/maturities");
+  revalidatePath("/admin/audit");
+  revalidatePath("/investments", "layout");
+  revalidatePath("/dashboard");
+  return { ok: true, message: "In-person confirmation recorded. Review completion to settle the reinvestment." };
 }
 
 export async function confirmMaturityAmounts(

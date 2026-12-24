@@ -431,7 +431,7 @@ export const partnerInvestingTools = [
                     : null,
               }
             : null,
-          reinvestment_cycle: assignedCycleRow
+          reinvestment_cycle: returns.actualReturnBps != null && assignedCycleRow
             ? {
                 id: assignedCycleRow.id,
                 name: assignedCycleRow.name,

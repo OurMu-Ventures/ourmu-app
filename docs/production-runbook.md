@@ -221,3 +221,19 @@ and the requested rate is 2500. Verify the cycle and its agreement preview in
 the portal after saving, including the projected rate and the posted agreement
 version. Existing investment agreements use each placement's stored rate
 when rendered to PDF.
+
+### Actual returns and in-person maturity confirmation
+
+New full or partial reinvestment choices open once the source cycle's actual
+return is recorded. An existing projection-based request keeps its recorded
+destination and still needs confirmation of any revised amount.
+
+For a pending revised **full reinvestment**, an administrator with two-factor
+authentication can use **Admin → Maturities → Reinvestments → Record in-person
+confirmation** when the partner has confirmed the displayed amount and cycle in
+person. Enter the Kampala date, staff witness, and internal evidence reference.
+Use a document or record reference rather than copying private evidence into the
+form. The audit log records the administrator, amount, cycle, agreement version,
+and evidence. This does not replace the destination agreement acceptance or
+complete settlement. Afterwards, use **Review completion → Confirm completion**
+to create the reinvestment through the normal capacity and payout-date checks.

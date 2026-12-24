@@ -59,7 +59,7 @@ export type MaturityTab = (typeof MATURITY_TABS)[number];
 // The filtered empty embed lets History include legacy reported-paid
 // instructions even when their instruction status was never fulfilled.
 const ADMIN_INSTRUCTION_SELECT =
-  "id,status,choice,requested_withdrawal_ugx,amount_basis,basis_actual_return_bps,projected_payout_ugx,projected_reinvest_ugx,created_at,revision_count,needs_resolution,proposed_actual_roi_ugx,confirmed_actual_roi_ugx,payout_destination_id,destination_verified_at,target_cycle_id,agreement_accepted,acceptance_captured_at,standing_authorization_id,acceptance_user_agent,resolution_notes,fulfilled_at,actual_roi_ugx,actual_payout_ugx,actual_reinvest_ugx,payout_reference,profiles!maturity_instructions_investor_id_fkey(legal_name,email),investments!maturity_instructions_investment_id_fkey!inner(investment_accounts(name),principal_ugx,projected_return_ugx,maturity_date,payout_basis,source_cycle:investment_cycles(name,actual_return_bps,legacy_settlement)),paid_investment:investments!maturity_instructions_investment_id_fkey(),investment_cycles!maturity_instructions_target_cycle_id_fkey(name),payout_destinations!maturity_instructions_payout_destination_id_fkey(channel,provider_label,account_name,account_last_four,account_ref_ciphertext,account_ref_iv,account_ref_auth_tag,key_version)" as const;
+  "id,status,choice,requested_withdrawal_ugx,amount_basis,basis_actual_return_bps,projected_payout_ugx,projected_reinvest_ugx,created_at,updated_at,revision_count,needs_resolution,proposed_actual_roi_ugx,confirmed_actual_roi_ugx,payout_destination_id,destination_verified_at,target_cycle_id,agreement_accepted,acceptance_captured_at,standing_authorization_id,acceptance_user_agent,resolution_notes,fulfilled_at,actual_roi_ugx,actual_payout_ugx,actual_reinvest_ugx,payout_reference,profiles!maturity_instructions_investor_id_fkey(legal_name,email),investments!maturity_instructions_investment_id_fkey!inner(investment_accounts(name),principal_ugx,projected_return_ugx,maturity_date,payout_basis,source_cycle:investment_cycles(name,actual_return_bps,legacy_settlement)),paid_investment:investments!maturity_instructions_investment_id_fkey(),investment_cycles!maturity_instructions_target_cycle_id_fkey(name),payout_destinations!maturity_instructions_payout_destination_id_fkey(channel,provider_label,account_name,account_last_four,account_ref_ciphertext,account_ref_iv,account_ref_auth_tag,key_version)" as const;
 
 /**
  * One view of the maturity queue, rows `from`..`to` inclusive, with the total
@@ -244,6 +244,18 @@ export function maturityInstructionFacts(item: MaturityInstructionRow) {
       Number(item.projected_payout_ugx) > 0,
     canBeginProcessing:
       !alreadyPaid && item.status === "requested" && !item.needs_resolution,
+    canRecordInPersonConfirmation:
+      !alreadyPaid &&
+      item.status === "processing" &&
+      !item.needs_resolution &&
+      item.choice === "reinvest_all" &&
+      item.agreement_accepted &&
+      Boolean(item.acceptance_captured_at && target) &&
+      item.confirmed_actual_roi_ugx == null &&
+      awaitingConfirmation &&
+      cycleRoi != null &&
+      item.proposed_actual_roi_ugx === cycleRoi &&
+      proposal?.split != null,
     canFulfill:
       !alreadyPaid &&
       item.status === "processing" &&

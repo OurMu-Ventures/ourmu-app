@@ -231,7 +231,7 @@ const maturedInvestment = {
   offline_settlement_id: null,
   principal_ugx: 1_000_000,
   projected_return_ugx: 300_000,
-  investment_cycles: { actual_return_bps: null },
+  investment_cycles: { actual_return_bps: 3000 },
   maturity_instructions: null,
 };
 
@@ -242,7 +242,8 @@ function choice(overrides: Record<string, unknown> = {}) {
     targetCycleId: CYCLE,
     expectedAgreementVersionId: AGREEMENT,
     agreementAccepted: "yes",
-    expectedReturnBasis: "projected",
+    expectedReturnBasis: "actual",
+    expectedActualReturnBps: 3000,
     ...overrides,
   });
 }
@@ -292,8 +293,8 @@ describe("maturity commands called by an agent", () => {
         p_user_agent: "mcp/Test Agent test-client/1.0",
         p_ip_fingerprint: "\\xabcdef",
         p_expected_agreement_version_id: AGREEMENT,
-        p_expected_amount_basis: "projected",
-        p_expected_actual_return_bps: null,
+        p_expected_amount_basis: "actual",
+        p_expected_actual_return_bps: 3000,
         p_expected_instruction: expectedState,
       },
     });
@@ -301,6 +302,20 @@ describe("maturity commands called by an agent", () => {
     expect(headers).not.toHaveBeenCalled();
     expect(requestId).not.toHaveBeenCalled();
     expect(createClient).not.toHaveBeenCalled();
+  });
+
+  it("blocks a projected reinvestment before any write", async () => {
+    const { db, rpcs } = recordingDb(() => ({
+      data: { ...maturedInvestment, investment_cycles: { actual_return_bps: null } },
+      error: null,
+    }));
+    const result = await submitMaturityInstructionCommand(
+      testContext("partner", { db }),
+      choice({ expectedReturnBasis: "projected", expectedActualReturnBps: undefined }),
+      expectedState,
+    );
+    expect(result).toMatchObject({ ok: false, code: "actual_return_pending" });
+    expect(rpcs).toHaveLength(0);
   });
 
   it("sends the displayed actual rate with an actual basis", async () => {

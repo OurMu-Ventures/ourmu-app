@@ -133,14 +133,14 @@ export async function submitMaturityInstruction(
       "choice_locked",
       "This choice is already being processed and can no longer be revised.",
     );
-  if (input.choice === "withdraw_roi_reinvest_principal") {
-    // Validate against the amount the database will quote: the recorded
-    // cycle return when it exists, otherwise the projection.
-    const actualReturnBps = investment.investment_cycles?.actual_return_bps;
-    const returnUgx =
-      actualReturnBps == null
-        ? Number(investment.projected_return_ugx)
-        : cycleActualReturnUgx(investment.principal_ugx, actualReturnBps);
+  const actualReturnBps = investment.investment_cycles?.actual_return_bps;
+  if (involvesReinvestment(input.choice) && actualReturnBps == null)
+    return fail(
+      "actual_return_pending",
+      "Reinvestment is available once the actual return is recorded.",
+    );
+  if (input.choice === "withdraw_roi_reinvest_principal" && actualReturnBps != null) {
+    const returnUgx = cycleActualReturnUgx(investment.principal_ugx, actualReturnBps);
     const message = customWithdrawalError(
       input.requestedWithdrawalUgx ?? "",
       Number(investment.principal_ugx) + returnUgx,

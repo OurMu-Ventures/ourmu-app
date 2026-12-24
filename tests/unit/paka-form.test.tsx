@@ -26,7 +26,8 @@ const props = {
   investmentId: "f7213635-be92-5ebe-b501-b39276a45bf1",
   principalUgx: 4_569_760,
   returnUgx: 1_370_928,
-  returnBasis: "projected" as const,
+  returnBasis: "actual" as const,
+  actualReturnBps: 3000,
   savedDestinations: [],
   openCycles: [],
   isRevision: false,
@@ -41,11 +42,11 @@ describe("Paka Paka withdrawal form", () => {
     selectPaka();
     expect(screen.getByLabelText("Amount to withdraw (UGX)")).toHaveValue("");
     expect(screen.getByLabelText("Amount to withdraw (UGX)")).toBeRequired();
-    expect(screen.getByText(/Available projected total/)).toHaveTextContent(
+    expect(screen.getByText(/Available actual total/)).toHaveTextContent(
       "5,940,688.00",
     );
     expect(
-      screen.getByText(/both amounts will adjust proportionally/),
+      screen.getByText(/recorded actual return/),
     ).toBeVisible();
   });
   it("updates the live preview and rejects invalid boundaries", () => {
@@ -54,8 +55,8 @@ describe("Paka Paka withdrawal form", () => {
     const input = screen.getByLabelText("Amount to withdraw (UGX)");
     fireEvent.change(input, { target: { value: "5000000" } });
     expect(
-      screen.getByText(/Projected payout UGX 5,000,000.00/),
-    ).toHaveTextContent("projected reinvestment UGX 940,688.00");
+      screen.getByText(/Actual payout UGX 5,000,000.00/),
+    ).toHaveTextContent("actual reinvestment UGX 940,688.00");
     fireEvent.change(input, { target: { value: "0" } });
     expect(input).toBeInvalid();
     expect(screen.getByText(/Choose Dobolo/)).toBeVisible();

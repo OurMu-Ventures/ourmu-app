@@ -90,11 +90,16 @@ select ok(exists(select 1 from public.audit_events where action = 'partner.inves
 insert into public.investments(id,investor_id,cycle_id,unit_price_ugx,principal_ugx,projected_return_bps,projected_return_ugx,projected_value_ugx,maturity_date,reservation_expires_at,status,record_origin)
 select 'abababab-abab-abab-abab-abababababab',investor_id,cycle_id,unit_price_ugx,principal_ugx,projected_return_bps,projected_return_ugx,projected_value_ugx,maturity_date,reservation_expires_at,status,record_origin
 from public.investments where id='eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee';
+select set_config('ourmu.recording_cycle_actual_return', 'on', true);
+update public.investment_cycles set legacy_settlement=false, actual_return_bps=2000,
+  actual_return_recorded_at=now(), actual_return_recorded_by='11111111-1111-1111-1111-111111111111'
+where id='bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb';
+select set_config('ourmu.recording_cycle_actual_return', 'off', true);
 select lives_ok($$select public.submit_maturity_instruction(
  '22222222-2222-2222-2222-222222222222', 'abababab-abab-abab-abab-abababababab',
  'withdraw_roi_reinvest_principal', 'cccccccc-cccc-cccc-cccc-cccccccccccc',
- '99999999-9999-9999-9999-999999999999', true, true, gen_random_uuid(), 'test', '\x01', 5000000, true)$$,
- 'custom Paka Paka submission allows 60m reinvestment under the override');
+ '99999999-9999-9999-9999-999999999999', true, true, gen_random_uuid(), 'test', '\x01', 5000000, true, null, 'actual', 2000)$$,
+ 'custom Paka Paka submission uses the recorded rate and partner override');
 select throws_ok($$select public.request_investment('22222222-2222-2222-2222-222222222222', 'cccccccc-cccc-cccc-cccc-cccccccccccc', 100000000.01, gen_random_uuid(), 'test', '\x01')$$, '22023', null, 'override rejects amount above 100m');
 select ok((public.fulfill_maturity_instruction('11111111-1111-1111-1111-111111111111', 'aaaaaaaa-1111-1111-1111-aaaaaaaaaaaa', 10000000, '', 'FULFILL', true, gen_random_uuid(), false)->>'fulfilled')::boolean, '60m reinvestment honors override');
 select lives_ok($$select public.request_investment('22222222-2222-2222-2222-222222222222', 'cccccccc-cccc-cccc-cccc-cccccccccccc', 40000000, gen_random_uuid(), 'test', '\x01')$$, '40m placement reaches cumulative 100m');

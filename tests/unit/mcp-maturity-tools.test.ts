@@ -171,7 +171,7 @@ function partnerState(overrides: Partial<PartnerState> = {}): PartnerState {
       maturity_date: "2026-10-31",
       investment_cycles: {
         name: "May 2026",
-        actual_return_bps: null,
+        actual_return_bps: 3000,
         legacy_settlement: false,
       },
     },
@@ -235,7 +235,8 @@ const reinvestAll = {
   targetCycleId: CYCLE,
   expectedAgreementVersionId: AGREEMENT,
   agreementAccepted: "yes",
-  expectedReturnBasis: "projected",
+  expectedReturnBasis: "actual",
+  expectedActualReturnBps: 3000,
 };
 
 describe("partner_submit_maturity_choice", () => {
@@ -345,6 +346,15 @@ describe("partner_submit_maturity_choice", () => {
     const changedText = partnerState();
     changedText.version!.content_hash = "b".repeat(64);
     expect(await revisionOf(changedText)).not.toBe(first);
+  });
+
+  it("does not issue a confirmation code for a projected reinvestment", async () => {
+    const state = partnerState();
+    const cycle = state.investment!.investment_cycles as { actual_return_bps: number | null };
+    cycle.actual_return_bps = null;
+    expect(await preview(state, {
+      ...reinvestAll, expectedReturnBasis: "projected", expectedActualReturnBps: undefined,
+    })).toMatchObject({ ok: false, code: "actual_return_pending" });
   });
 
   it("refuses, before any code is sent, terms that are not the ones on offer now", async () => {

@@ -21,12 +21,26 @@ const base = {
   investmentId: "f7213635-be92-5ebe-b501-b39276a45bf1",
   principalUgx: 125000,
   returnUgx: 37500,
-  returnBasis: "projected" as const,
+  returnBasis: "actual" as const,
+  actualReturnBps: 3000,
   savedDestinations: [],
   isRevision: false,
 };
 
 describe("automatic reinvestment cycle assignment", () => {
+  it("offers only full withdrawal while the actual return is pending", () => {
+    render(
+      <MaturityInstructionForm
+        {...base}
+        returnBasis="projected"
+        actualReturnBps={null}
+      />,
+    );
+    expect(screen.getAllByRole("radio")).toHaveLength(1);
+    expect(screen.getByRole("radio", { name: /Bijjodolo/ })).toBeVisible();
+    expect(screen.queryByRole("radio", { name: /Dobolo|Paka Paka/ })).toBeNull();
+  });
+
   it("shows the assigned cycle instead of a dropdown", () => {
     render(
       <MaturityInstructionForm
