@@ -30,6 +30,7 @@ import {
   McpStoreError,
   revokeGrants,
 } from "@/lib/mcp/store";
+import { withEatTimes } from "@/lib/mcp/times";
 import {
   CONFIRMATION_FIELD,
   confirmationInputSchema,
@@ -181,8 +182,14 @@ export function toolRegistration(meta: ToolMeta) {
   };
 }
 
-/** The MCP result for a tool answer: the JSON as text, the same as structured content, and any links. */
-export function toCallToolResult(result: ToolResult) {
+/**
+ * The MCP result for a tool answer: the JSON as text, the same as structured
+ * content, and any links. Every answer passes here, so this is where times
+ * become East Africa Time, as the server's instructions promise. Handlers,
+ * revisions and the call log keep times as stored.
+ */
+export function toCallToolResult(answer: ToolResult) {
+  const result = withEatTimes(answer);
   const links = result.status === "ok" ? (result.links ?? []) : [];
   return {
     content: [
