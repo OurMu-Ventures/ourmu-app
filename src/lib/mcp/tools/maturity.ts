@@ -276,6 +276,11 @@ export const maturityTools = [
           "choice_locked",
           "This choice is already being processed and can no longer be revised.",
         );
+      if (returns.actualReturnBps == null)
+        return fail(
+          "actual_return_pending",
+          "Reinvestment is available once the actual return is recorded.",
+        );
       if (input.agreementAccepted !== "yes")
         return fail(
           "agreement_not_accepted",
@@ -364,10 +369,7 @@ export const maturityTools = [
         payoutLine = `\nPayout: ${ugx(split.payoutUgx)} to ${destination}.`;
       }
 
-      const basisText =
-        card.returnBasis === "actual"
-          ? `actual return ${formatBpsPercent(returns.actualReturnBps ?? 0)}, ${ugx(returns.profitUgx)}`
-          : `projected return ${ugx(returns.profitUgx)}; if the recorded return differs, the amounts are recalculated and confirmed again before anything is paid or reinvested`;
+      const basisText = `actual return ${formatBpsPercent(returns.actualReturnBps)}, ${ugx(returns.profitUgx)}`;
       const summary =
         `Record a maturity choice in ${ctx.profile.legal_name}'s name for the matured investment in ${investmentCycleTitle(card.sourceCycle?.name)} (principal ${ugx(principalUgx)}; ${basisText}).` +
         `\n\nChoice: ${maturityChoiceLabel(input.choice)}.` +

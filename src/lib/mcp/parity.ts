@@ -212,6 +212,9 @@ export const ACTION_PARITY: Record<string, ParityEntry> = {
     ["partner_confirm_maturity_amounts"],
     "Deliberately not gated by a code: it records no agreement acceptance (owner decision, design 9.2).",
   ),
+  "src/actions/maturity.ts#recordInPersonMaturityConfirmation": excluded(
+    "An administrator uses the signed-in portal with two-factor authentication to attest to in-person evidence for the displayed proposal.",
+  ),
   "src/actions/maturity.ts#reopenMaturityInstruction": tools("maturity", [
     "admin_reopen_maturity_instruction",
   ]),

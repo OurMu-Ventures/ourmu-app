@@ -63,7 +63,7 @@ create function pg_temp.submit_paka(amount numeric, custom boolean default true,
 language sql as $fn$
   select public.submit_maturity_instruction(partner, source, choice,
     'cccccccc-cccc-cccc-cccc-cccccccccccc', destination, agreement, true,
-    request, 'test-agent', '\x05', amount, custom);
+    request, 'test-agent', '\x05', amount, custom, null, 'actual', 3000);
 $fn$;
 create function pg_temp.instruction(source uuid default '33333333-3333-3333-3333-333333333333') returns uuid
 language sql as $fn$ select id from public.maturity_instructions where investment_id = source; $fn$;
@@ -93,11 +93,26 @@ values ('66666666-6666-6666-6666-666666666666', '22222222-2222-2222-2222-2222222
 ('77777777-7777-7777-7777-777777777777', '22222222-2222-2222-2222-222222222222', 'withdraw_all', 'processing', 325000, 0, '99999999-9999-9999-9999-999999999999', gen_random_uuid());
 alter table public.maturity_instructions enable trigger guard_paid_maturity_instruction;
 
--- These fixtures exercise the per-investment ROI workflow that cycles settled
--- before cycle-wide actual returns keep (see cycle_actual_returns.test.sql).
-select set_config('ourmu.recording_cycle_actual_return', 'on', true);
-update public.investment_cycles set legacy_settlement = true where actual_return_bps is null;
-select set_config('ourmu.recording_cycle_actual_return', 'off', true);
+-- Change transaction-local fixture data to emulate old projected
+-- instructions separately from today's actual-based submissions.
+create function pg_temp.use_recorded_return(p_actual boolean) returns void language plpgsql as $fn$
+begin
+  perform set_config('ourmu.recording_cycle_actual_return', 'on', true);
+  update public.investment_cycles
+    set legacy_settlement=not p_actual,
+      actual_return_bps=case when p_actual then 3000 end,
+      actual_return_recorded_at=case when p_actual then now() end,
+      actual_return_recorded_by=case when p_actual then '11111111-1111-1111-1111-111111111111'::uuid end
+    where id='bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb';
+  perform set_config('ourmu.recording_cycle_actual_return', 'off', true);
+end;
+$fn$;
+create function pg_temp.as_historical(p_source uuid) returns void language sql as $fn$
+  update public.maturity_instructions set amount_basis='projected', basis_actual_return_bps=null
+    where investment_id=p_source;
+  select pg_temp.use_recorded_return(false);
+$fn$;
+select pg_temp.use_recorded_return(true);
 set local role service_role;
 select lives_ok($$select pg_temp.submit_paka(5000000)$$, 'partner example accepted');
 select is((select projected_payout_ugx from public.maturity_instructions where id = pg_temp.instruction()), 5000000::numeric, 'example withdrawal is exact');
@@ -121,6 +136,7 @@ select throws_ok($$select pg_temp.submit_paka(5000000, true, agreement => false)
 select throws_ok($$select pg_temp.submit_paka(5000000, true, partner => '11111111-1111-1111-1111-111111111111', request => (select request_id from public.maturity_instructions where id = pg_temp.instruction()))$$, '42501', null, 'idempotent retry cannot cross ownership');
 select lives_ok($$select pg_temp.process_paka()$$, 'begin processing locks the choice');
 select throws_ok($$select pg_temp.submit_paka(4900000)$$, '23514', null, 'processing instructions cannot be revised');
+select pg_temp.as_historical('33333333-3333-3333-3333-333333333333');
 select is(pg_temp.fulfill_paka(2000000)->>'pending_partner_confirmation', 'true', 'higher actual return requires confirmation');
 select is((pg_temp.fulfill_paka(0)->>'proposed_payout_ugx')::numeric, 3846153.85::numeric, 'lower actual return scales the cash amount');
 select is((select count(*) from public.investment_receipts where maturity_instruction_id = pg_temp.instruction()), 0::bigint, 'no receipt before partner confirmation');
@@ -131,24 +147,29 @@ select is((select actual_reinvest_ugx from public.maturity_instructions where id
 select is((select amount_ugx from public.investment_receipts where maturity_instruction_id = pg_temp.instruction()), 723606.15::numeric, 'receipt equals actual reinvestment');
 select is(pg_temp.fulfill_paka(0)->>'already_fulfilled', 'true', 'fulfillment retry is idempotent');
 select is((select count(*) from public.investment_receipts where maturity_instruction_id = pg_temp.instruction()), 1::bigint, 'retry does not duplicate receipt');
+select pg_temp.use_recorded_return(true);
 select lives_ok($$select pg_temp.submit_paka(5000000, true, '55555555-5555-5555-5555-555555555555')$$, 'second example submitted');
 select pg_temp.process_paka('55555555-5555-5555-5555-555555555555');
-select is(pg_temp.fulfill_paka(1370928, '55555555-5555-5555-5555-555555555555')->>'fulfilled', 'true', 'unchanged projection fulfills directly');
+select is(pg_temp.fulfill_paka(1370928, '55555555-5555-5555-5555-555555555555')->>'fulfilled', 'true', 'accepted actual amount fulfills directly');
 select is((select amount_ugx from public.investment_receipts where maturity_instruction_id = pg_temp.instruction('55555555-5555-5555-5555-555555555555')), 940688::numeric, 'partner example receipt is exact');
-select lives_ok($$select public.submit_maturity_instruction('22222222-2222-2222-2222-222222222222', 'ffffffff-ffff-ffff-ffff-ffffffffffff', 'withdraw_roi_reinvest_principal', 'cccccccc-cccc-cccc-cccc-cccccccccccc', '99999999-9999-9999-9999-999999999999', true, true, gen_random_uuid(), 'old-client', '\x05')$$, 'old app RPC arguments still work');
+select lives_ok($$select public.submit_maturity_instruction('22222222-2222-2222-2222-222222222222', 'ffffffff-ffff-ffff-ffff-ffffffffffff', 'withdraw_roi_reinvest_principal', 'cccccccc-cccc-cccc-cccc-cccccccccccc', '99999999-9999-9999-9999-999999999999', true, true, gen_random_uuid(), 'old-client', '\x05', null, false, null, 'actual', 3000)$$, 'noncustom split can be used with the recorded rate');
 select is((select requested_withdrawal_ugx from public.maturity_instructions where investment_id = 'ffffffff-ffff-ffff-ffff-ffffffffffff'), null::numeric, 'old instructions retain legacy semantics');
 select lives_ok($$select pg_temp.submit_paka(37500, true, 'ffffffff-ffff-ffff-ffff-ffffffffffff')$$, 'explicit revision adopts custom terms');
 select lives_ok($$select pg_temp.submit_paka(37500, true, 'ffffffff-ffff-ffff-ffff-ffffffffffff', 'withdraw_all')$$, 'switching to full withdrawal works');
 select is((select requested_withdrawal_ugx from public.maturity_instructions where investment_id = 'ffffffff-ffff-ffff-ffff-ffffffffffff'), null::numeric, 'switching options clears requested withdrawal');
 select pg_temp.submit_paka(null, false, 'ffffffff-ffff-ffff-ffff-ffffffffffff');
 select pg_temp.process_paka('ffffffff-ffff-ffff-ffff-ffffffffffff');
+select pg_temp.as_historical('ffffffff-ffff-ffff-ffff-ffffffffffff');
 select is((pg_temp.fulfill_paka(25000, 'ffffffff-ffff-ffff-ffff-ffffffffffff')->>'proposed_payout_ugx')::numeric, 25000::numeric, 'legacy payout follows actual ROI rather than a ratio');
 select pg_temp.confirm_paka('ffffffff-ffff-ffff-ffff-ffffffffffff');
 select is(pg_temp.fulfill_paka(25000, 'ffffffff-ffff-ffff-ffff-ffffffffffff')->>'fulfilled', 'true', 'legacy fulfillment still works');
+select pg_temp.use_recorded_return(true);
 select pg_temp.submit_paka(200000, true, 'eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee');
 select pg_temp.process_paka('eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee');
+select pg_temp.as_historical('eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee');
 select is(pg_temp.fulfill_paka(0, 'eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee')->>'held', 'true', 'invalid actual remainder is held before confirmation');
 select is((select proposed_actual_roi_ugx from public.maturity_instructions where investment_id = 'eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee'), null::numeric, 'invalid amounts are not offered for confirmation');
+select pg_temp.use_recorded_return(true);
 select lives_ok($$select pg_temp.submit_paka(15000000, true, '44444444-4444-4444-4444-444444444444')$$, 'maximum remainder accepted');
 select pg_temp.process_paka('44444444-4444-4444-4444-444444444444');
 update public.investment_cycles set status = 'closed' where id = 'cccccccc-cccc-cccc-cccc-cccccccccccc';

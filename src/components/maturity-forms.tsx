@@ -10,6 +10,7 @@ import {
   acceptStandingTerms,
   confirmMaturityAmounts,
   fulfillMaturityInstruction,
+  recordInPersonMaturityConfirmation,
   reopenMaturityInstruction,
   revokeStandingTerms,
   submitMaturityInstruction,
@@ -22,7 +23,6 @@ import { amountRuleError, amountValue, groupAmount } from "@/lib/amount-input";
 import { ugx } from "@/lib/format";
 import {
   MATURITY_CHOICES,
-  PAKA_PAKA_EXPLANATION,
   customWithdrawalError,
   maturitySplits,
   safeFulfilledSplits,
@@ -112,7 +112,7 @@ export function MaturityInstructionForm({
       });
     }
   }, [state]);
-  const [choice, setChoice] = useState<MaturityChoice | "">(
+  const [selectedChoice, setChoice] = useState<MaturityChoice | "">(
     existingChoice ?? "",
   );
   const [withdrawal, setWithdrawal] = useState(
@@ -152,7 +152,9 @@ export function MaturityInstructionForm({
     if (agreementAcceptance.current)
       agreementAcceptance.current.checked = false;
   }, [resolvedCycle?.id, resolvedCycle?.agreement_version_id]);
-  const reinvestAvailable = Boolean(resolvedCycle);
+  const hasActualReturn = returnBasis === "actual" && actualReturnBps !== null;
+  const choice = hasActualReturn || selectedChoice === "withdraw_all" ? selectedChoice : "";
+  const reinvestAvailable = hasActualReturn && Boolean(resolvedCycle);
   const needsPayout =
     choice === "withdraw_all" || choice === "withdraw_roi_reinvest_principal";
   const needsReinvest =
@@ -184,7 +186,7 @@ export function MaturityInstructionForm({
       />
       <fieldset>
         <legend>Your maturity choice</legend>
-        {MATURITY_CHOICES.map((option) => {
+        {MATURITY_CHOICES.filter((option) => hasActualReturn || option.value === "withdraw_all").map((option) => {
           const splits = maturitySplits(principalUgx, returnUgx, option.value);
           return (
             <label className="checkbox" key={option.value}>
@@ -204,9 +206,10 @@ export function MaturityInstructionForm({
                     "Enter your withdrawal amount below to see the split."
                   ) : (
                     <>
-                      {basisLabel} payout {ugx(splits.payoutUgx)} ·{" "}
-                      {basisLabel.toLowerCase()} reinvestment{" "}
-                      {ugx(splits.reinvestUgx)}
+                      {basisLabel} payout {ugx(splits.payoutUgx)}
+                      {hasActualReturn && (
+                        <> · {basisLabel.toLowerCase()} reinvestment {ugx(splits.reinvestUgx)}</>
+                      )}
                     </>
                   )}
                 </small>
@@ -254,9 +257,7 @@ export function MaturityInstructionForm({
             )}
           </p>
           <p id="withdrawal-help" className="muted">
-            {returnBasis === "actual"
-              ? "These amounts use the cycle's recorded actual return."
-              : PAKA_PAKA_EXPLANATION}
+            These amounts use the cycle&apos;s recorded actual return.
           </p>
         </fieldset>
       )}
@@ -398,6 +399,60 @@ export function MaturityInstructionForm({
       </ActionButton>
       {!state.ok && <StateMessage state={state} />}
     </form>
+  );
+}
+
+export function InPersonMaturityConfirmationForm({
+  instructionId,
+  expectedUpdatedAt,
+  targetCycleId,
+  reinvestUgx,
+  partnerName,
+  cycleName,
+}: {
+  instructionId: string;
+  expectedUpdatedAt: string;
+  targetCycleId: string;
+  reinvestUgx: number;
+  partnerName: string;
+  cycleName: string;
+}) {
+  const [state, action] = useActionState(
+    recordInPersonMaturityConfirmation,
+    initialActionState,
+  );
+  return (
+    <details>
+      <summary>Record in-person confirmation</summary>
+      <form className="form" action={action}>
+        <input type="hidden" name="instructionId" value={instructionId} />
+        <input type="hidden" name="expectedUpdatedAt" value={expectedUpdatedAt} />
+        <input type="hidden" name="targetCycleId" value={targetCycleId} />
+        <input type="hidden" name="reinvestUgx" value={reinvestUgx.toFixed(2)} />
+        <p>
+          {partnerName} · {ugx(reinvestUgx)} reinvestment into {cycleName}
+        </p>
+        <label>
+          Date confirmed (Kampala)
+          <input name="confirmedOn" type="date" required />
+        </label>
+        <label>
+          Staff witness
+          <input name="staffWitness" minLength={3} maxLength={160} required />
+        </label>
+        <label>
+          Evidence reference
+          <input name="evidenceReference" minLength={5} maxLength={500} required />
+          <small>Enter the internal reference for the confirmation record.</small>
+        </label>
+        <label className="checkbox">
+          <input name="attested" type="checkbox" value="yes" required />
+          <span>I verified that the partner confirmed this exact amount and cycle in person.</span>
+        </label>
+        <ActionButton>Save in-person confirmation</ActionButton>
+        <StateMessage state={state} />
+      </form>
+    </details>
   );
 }
 

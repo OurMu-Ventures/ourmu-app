@@ -3305,6 +3305,21 @@ export type Database = {
         }
         Returns: Json
       }
+      record_in_person_maturity_confirmation: {
+        Args: {
+          p_admin_aal2: boolean
+          p_admin_id: string
+          p_confirmed_on: string
+          p_evidence_reference: string
+          p_expected_updated_at: string
+          p_instruction_id: string
+          p_reinvest_ugx: number
+          p_request_id: string
+          p_staff_witness: string
+          p_target_cycle_id: string
+        }
+        Returns: undefined
+      }
       record_job_worker_run: { Args: { p_run: Json }; Returns: number }
       record_newsletter_visit: {
         Args: {

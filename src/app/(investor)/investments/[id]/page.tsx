@@ -396,9 +396,9 @@ export default async function InvestmentPage({
           )}
           {returns.pending && (
             <p className="notice">
-              <strong>Actual return pending.</strong> You can record your choice
-              now on the projected figures; you will confirm any revised amounts
-              before anything is paid or reinvested.
+              <strong>Actual return pending.</strong> You can request a full withdrawal
+              now and review any revised amount before settlement. Reinvestment
+              becomes available when the actual return is recorded.
             </p>
           )}
           {instructionTerms && <p className="muted">{instructionTerms}</p>}
@@ -424,7 +424,7 @@ export default async function InvestmentPage({
           )}
           {(!instruction || instruction.status === "requested") && (
             <>
-              {!assignedCycle && (
+              {!assignedCycle && returns.actualReturnBps != null && (
                 <p className="notice">
                   Reinvestment is currently unavailable; no eligible cycle is
                   open. Full withdrawal remains available.

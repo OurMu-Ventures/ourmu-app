@@ -4,6 +4,7 @@ import { AdminPayoutDestinationForm } from "@/components/admin-payout-destinatio
 import { beginMaturityProcessing } from "@/actions/maturity";
 import {
   MaturityFulfillmentForm,
+  InPersonMaturityConfirmationForm,
   MaturityReopenForm,
 } from "@/components/maturity-forms";
 import { PendingButton } from "@/components/ui/pending-button";
@@ -97,6 +98,7 @@ export default async function AdminMaturitiesPage({
             canSaveDestination,
             canBeginProcessing,
             canFulfill,
+            canRecordInPersonConfirmation,
             canReopen,
           } = maturityInstructionFacts(item);
           const destination = alreadyPaid
@@ -209,6 +211,16 @@ export default async function AdminMaturitiesPage({
                   {ugx(item.proposed_actual_roi_ugx ?? 0)}. Nothing has been
                   paid or reinvested.
                 </p>
+              )}
+              {canRecordInPersonConfirmation && target && item.target_cycle_id && proposal?.split && (
+                <InPersonMaturityConfirmationForm
+                  instructionId={item.id}
+                  expectedUpdatedAt={item.updated_at}
+                  targetCycleId={item.target_cycle_id}
+                  reinvestUgx={proposal.split.reinvestUgx}
+                  cycleName={target.name}
+                  partnerName={partner?.legal_name ?? "Partner"}
+                />
               )}
               {canBeginProcessing && (
                   <form action={beginMaturityProcessing}>

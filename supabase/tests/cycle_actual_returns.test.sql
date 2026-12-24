@@ -176,34 +176,16 @@ create function pg_temp.fulfill(p_source text,p_roi numeric default null) return
  select public.fulfill_maturity_instruction('ca000000-0000-4000-8000-000000000001',pg_temp.mi(p_source),p_roi,'ACTUAL-REF','FULFILL',true,gen_random_uuid(),true);
 $$;
 
--- The MCP write checks the previewed instruction under the same lock as the web write.
-create function pg_temp.confirmed_choice(p_expected jsonb) returns uuid language sql as $$
-  select public.submit_confirmed_maturity_instruction(
-    'ca000000-0000-4000-8000-000000000002', pg_temp.i('19'), 'reinvest_all', pg_temp.c('01'),
-    null, true, false, gen_random_uuid(), 'test-agent', '\x05', p_expected,
-    p_expected_agreement_version_id => 'ca000000-0000-4000-8000-000000000010',
-    p_expected_amount_basis => 'projected');
-$$;
-create temp table confirmed_choice_snapshot (expected jsonb);
-insert into confirmed_choice_snapshot values ('{"id":null,"revision_count":null,"updated_at":null}');
-select lives_ok($$select pg_temp.confirmed_choice((select expected from confirmed_choice_snapshot))$$,
-  'an approved first instruction succeeds when none is recorded');
-select throws_ok($$select pg_temp.confirmed_choice((select expected from confirmed_choice_snapshot))$$,
-  '40001', 'maturity choice changed', 'a code for no prior instruction cannot replace an intervening choice');
-update confirmed_choice_snapshot set expected = (
-  select jsonb_build_object('id', id, 'revision_count', revision_count, 'updated_at', updated_at)
-  from public.maturity_instructions where investment_id = pg_temp.i('19')
-);
-select lives_ok($$select pg_temp.submit('19','withdraw_all')$$, 'a newer browser withdrawal is recorded');
-select throws_ok($$select pg_temp.confirmed_choice((select expected from confirmed_choice_snapshot))$$,
-  '40001', 'maturity choice changed', 'a code for an older revision cannot replace the newer withdrawal');
-select is((select choice::text from public.maturity_instructions where investment_id = pg_temp.i('19')),
-  'withdraw_all', 'the newer withdrawal remains the current choice');
-delete from public.maturity_instructions where investment_id = pg_temp.i('19');
-reset role;
-delete from public.investments where id = pg_temp.i('19');
-set local role service_role;
+-- New voluntary reinvestments wait for actual returns.
+select throws_ok($$select pg_temp.submit('19','reinvest_all')$$, '23514',
+ 'Reinvestment is available once the actual return is recorded.', 'full reinvestment cannot use the projection');
+select throws_ok($$select pg_temp.submit('19','withdraw_roi_reinvest_principal',250000)$$, '23514',
+ 'Reinvestment is available once the actual return is recorded.', 'partial reinvestment cannot use the projection');
 
+
+reset role;
+delete from public.investments where id=pg_temp.i('19');
+set local role service_role;
 select lives_ok($$select pg_temp.submit('12','withdraw_all')$$,'choice before the rate uses the projection');
 select is((select amount_basis||':'||projected_payout_ugx::numeric(28,2) from public.maturity_instructions where id=pg_temp.mi('12')),'projected:1625000.00','projection basis stored explicitly');
 select lives_ok($$select pg_temp.begin('12')$$,'processing can begin while the rate is missing');
@@ -255,6 +237,37 @@ select lives_ok($$select pg_temp.begin('11')$$,'begin reinvestment');
 select is(pg_temp.fulfill('11')->>'fulfilled','true','reinvestment fulfilled on the actual rate');
 select is((select principal_ugx::numeric(28,2) from public.investments where id=(select fulfilled_investment_id from public.maturity_instructions where id=pg_temp.mi('11'))),636750.00::numeric,'reinvested principal includes actual profit');
 
+reset role;
+select pg_temp.investment('19','04',1000000,'matured');
+set local role service_role;
+-- The MCP write checks the previewed instruction under the same lock as the web write.
+create function pg_temp.confirmed_choice(p_expected jsonb) returns uuid language sql as $$
+  select public.submit_confirmed_maturity_instruction(
+    'ca000000-0000-4000-8000-000000000002', pg_temp.i('19'), 'reinvest_all', pg_temp.c('01'),
+    null, true, false, gen_random_uuid(), 'test-agent', '\x05', p_expected,
+    p_expected_agreement_version_id => 'ca000000-0000-4000-8000-000000000010',
+    p_expected_amount_basis => 'actual', p_expected_actual_return_bps => 2735);
+$$;
+create temp table confirmed_choice_snapshot (expected jsonb);
+insert into confirmed_choice_snapshot values ('{"id":null,"revision_count":null,"updated_at":null}');
+select lives_ok($$select pg_temp.confirmed_choice((select expected from confirmed_choice_snapshot))$$,
+  'an approved first instruction succeeds when none is recorded');
+select throws_ok($$select pg_temp.confirmed_choice((select expected from confirmed_choice_snapshot))$$,
+  '40001', 'maturity choice changed', 'a code for no prior instruction cannot replace an intervening choice');
+update confirmed_choice_snapshot set expected = (
+  select jsonb_build_object('id', id, 'revision_count', revision_count, 'updated_at', updated_at)
+  from public.maturity_instructions where investment_id = pg_temp.i('19')
+);
+select lives_ok($$select pg_temp.submit('19','withdraw_all')$$, 'a newer browser withdrawal is recorded');
+select throws_ok($$select pg_temp.confirmed_choice((select expected from confirmed_choice_snapshot))$$,
+  '40001', 'maturity choice changed', 'a code for an older revision cannot replace the newer withdrawal');
+select is((select choice::text from public.maturity_instructions where investment_id = pg_temp.i('19')),
+  'withdraw_all', 'the newer withdrawal remains the current choice');
+delete from public.maturity_instructions where investment_id = pg_temp.i('19');
+reset role;
+delete from public.investments where id = pg_temp.i('19');
+set local role service_role;
+
 -- Projection-based choices keep the revised-amount confirmation -----------------------------------
 select is(pg_temp.fulfill('12')->>'pending_partner_confirmation','true','projection-based choice needs partner confirmation');
 select is(pg_temp.fulfill('12')->>'already_pending_partner_confirmation','true','repeated proposal waits without resending');
@@ -293,5 +306,60 @@ select is((select actual_return_bps from public.investment_cycles where id=pg_te
 reset role;
 
 alter table public.investment_cycles enable trigger cycle_maturity_day_guard;
+
+-- Previously recorded projected requests can still settle on actuals after
+-- the administrator records evidence of the partner's exact revised consent.
+reset role;
+select pg_temp.cycle('09','Historical projection source',(date_trunc('month',current_date-interval '1 month')-interval '1 day')::date);
+select pg_temp.investment('21','09',150000,'matured');
+insert into public.maturity_instructions
+  (investment_id,investor_id,choice,status,projected_payout_ugx,projected_reinvest_ugx,
+   target_cycle_id,target_agreement_version_id,agreement_accepted,acceptance_captured_at,
+   acceptance_request_id,acceptance_user_agent,acceptance_ip_fingerprint,policy_version,request_id)
+values (pg_temp.i('21'),'ca000000-0000-4000-8000-000000000002','reinvest_all','processing',0,195000,
+  pg_temp.c('01'),'ca000000-0000-4000-8000-000000000010',true,now(),
+  gen_random_uuid(),'test-agent','\x05','auto_cycle_v1',gen_random_uuid());
+
+create function pg_temp.confirm_in_person(
+  p_aal2 boolean default true, p_amount numeric default 187500, p_date date default private.kampala_date(),
+  p_witness text default 'Staff Witness', p_reference text default 'CASE-REVISED-001',
+  p_admin uuid default 'ca000000-0000-4000-8000-000000000001',
+  p_target uuid default pg_temp.c('01'), p_stale boolean default false
+) returns void language sql as $$
+  select public.record_in_person_maturity_confirmation(p_admin,p_aal2,m.id,
+    case when p_stale then m.updated_at - interval '1 second' else m.updated_at end,
+    p_target,p_amount,p_date,p_witness,p_reference,gen_random_uuid())
+  from public.maturity_instructions m where m.id=pg_temp.mi('21');
+$$;
+select ok(not has_function_privilege('authenticated',
+  'public.record_in_person_maturity_confirmation(uuid,boolean,uuid,timestamptz,uuid,numeric,date,text,text,uuid)','EXECUTE'),
+  'authenticated browser roles cannot record in-person consent directly');
+set local role service_role;
+select pg_temp.record(pg_temp.c('09'),2500);
+select is((pg_temp.fulfill('21')->>'proposed_reinvest_ugx')::numeric,187500::numeric,'actual rate produces the revised proposal');
+select throws_ok($$select pg_temp.confirm_in_person(false)$$,'42501',null,'two-factor verification is required');
+select throws_ok($$select pg_temp.confirm_in_person(p_admin=>'ca000000-0000-4000-8000-000000000002')$$,'42501',null,'a partner cannot attest');
+select throws_ok($$select pg_temp.confirm_in_person(p_reference=>'')$$,'22023',null,'evidence reference is required');
+select throws_ok($$select pg_temp.confirm_in_person(p_date=>private.kampala_date()-1)$$,'23514',null,'confirmation cannot predate the proposal');
+select throws_ok($$select pg_temp.confirm_in_person(p_amount=>195000)$$,'40001',null,'the original projected amount cannot be confirmed');
+select throws_ok($$select pg_temp.confirm_in_person(p_target=>pg_temp.c('02'))$$,'40001',null,'confirmation cannot change the destination');
+select throws_ok($$select pg_temp.confirm_in_person(p_stale=>true)$$,'40001',null,'a stale review cannot record consent');
+-- Emulate closing after the original request. The destination stays bound.
+update public.investment_cycles set status='closed' where id=pg_temp.c('01');
+select lives_ok($$select pg_temp.confirm_in_person()$$,'records in-person consent for a timely request into a now-closed cycle');
+select is((select confirmed_actual_roi_ugx from public.maturity_instructions where id=pg_temp.mi('21')),37500::numeric,'actual profit is confirmed');
+select ok(exists(select 1 from public.audit_events where entity_id=pg_temp.mi('21')
+  and action='maturity_instruction.amounts_confirmed_in_person'
+  and actor_id='ca000000-0000-4000-8000-000000000001'
+  and metadata->>'staff_witness'='Staff Witness'
+  and metadata->>'evidence_reference'='CASE-REVISED-001'
+  and metadata->>'target_cycle_id'=pg_temp.c('01')::text
+  and (metadata->>'reinvest_ugx')::numeric=187500),'audit attributes consent to the administrator with evidence and terms');
+select throws_ok($$select pg_temp.confirm_in_person()$$,'23514',null,'a second attestation cannot overwrite the original');
+select is((select fulfilled_investment_id from public.maturity_instructions where id=pg_temp.mi('21')),null::uuid,'recording consent creates no placement');
+select is(pg_temp.fulfill('21')->>'fulfilled','true','the existing completion workflow settles documented consent');
+select is((select actual_reinvest_ugx from public.maturity_instructions where id=pg_temp.mi('21')),187500::numeric,'only the confirmed actual amount reinvests');
+reset role;
+
 select * from finish();
 rollback;

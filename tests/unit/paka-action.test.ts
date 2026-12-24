@@ -37,8 +37,8 @@ function form(amount: string, choice = "withdraw_roi_reinvest_principal") {
     targetCycleId: "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
     agreementAccepted: "yes",
     expectedAgreementVersionId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
-    expectedReturnBasis: "projected",
-    expectedActualReturnBps: "",
+    expectedReturnBasis: "actual",
+    expectedActualReturnBps: "3000",
   }))
     data.set(key, value);
   return data;
@@ -50,6 +50,7 @@ beforeEach(() => {
     payout_basis: "projected",
     principal_ugx: 4_569_760,
     projected_return_ugx: 1_370_928,
+    investment_cycles: { actual_return_bps: 3000 },
     maturity_instructions: null,
   };
   state.from.mockImplementation((table: string) => {
