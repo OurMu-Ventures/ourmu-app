@@ -157,6 +157,10 @@ A refused call tells the agent how long to wait (`retry_after_seconds`). **Admin
 
 Hosting limits: a call may run for 60 seconds, and a request may be 4 MiB.
 
+## Times
+
+Every time in an answer is East Africa Time, such as `2026-12-21T00:00:00+03:00`. `src/lib/mcp/times.ts` converts them in one place for every tool, so handlers return times as stored. Dates without a time are calendar days.
+
 ## Stopping an agent
 
 - **A person, for their own account:** Profile → Connected agents → **Disconnect**. The app is refused from its next call and must be approved again to reconnect. An agent can also do this for its own account when asked ("remove your access").

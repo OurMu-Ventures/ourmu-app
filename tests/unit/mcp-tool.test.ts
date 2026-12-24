@@ -953,6 +953,28 @@ describe("toCallToolResult()", () => {
       structuredContent: result,
     });
   });
+  it("states every time in East Africa Time, in the text and the structured content", () => {
+    const sent = toCallToolResult({
+      status: "ok",
+      message: "Done.",
+      data: { cycle: { opens_at: "2026-12-20T21:00:00+00:00" } },
+    });
+    const data = { cycle: { opens_at: "2026-12-21T00:00:00+03:00" } };
+    expect(sent.structuredContent).toMatchObject({ data });
+    expect(JSON.parse((sent.content[0] as { text: string }).text)).toMatchObject({
+      data,
+    });
+    expect(
+      toCallToolResult({
+        status: "confirmation_required",
+        confirmation_id: "c",
+        method: "email_code",
+        summary: "Change.",
+        expires_at: "2026-12-31T22:00:00.000Z",
+        message: "Enter the code.",
+      }).structuredContent,
+    ).toMatchObject({ expires_at: "2027-01-01T01:00:00+03:00" });
+  });
   it("flags errors", () => {
     expect(
       toCallToolResult({ status: "error", code: "x", message: "No." }).isError,
