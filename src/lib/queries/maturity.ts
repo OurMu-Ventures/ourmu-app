@@ -242,8 +242,17 @@ export function maturityInstructionFacts(item: MaturityInstructionRow) {
       item.status === "requested" &&
       !item.payout_destination_id &&
       Number(item.projected_payout_ugx) > 0,
+    // A Dobolo that could not activate by itself waits here, flagged.
+    // Fulfilment repeats every check, so an administrator may take it over.
     canBeginProcessing:
-      !alreadyPaid && item.status === "requested" && !item.needs_resolution,
+      !alreadyPaid &&
+      item.status === "requested" &&
+      (!item.needs_resolution || item.choice === "reinvest_all"),
+    heldOnChoice:
+      !alreadyPaid &&
+      item.status === "requested" &&
+      item.needs_resolution &&
+      item.choice === "reinvest_all",
     canRecordInPersonConfirmation:
       !alreadyPaid &&
       item.status === "processing" &&

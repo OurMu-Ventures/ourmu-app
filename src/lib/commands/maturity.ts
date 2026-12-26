@@ -94,7 +94,8 @@ export function involvesReinvestment(choice: string) {
 /**
  * Records or revises the caller's choice for one of their matured
  * investments. A choice that reinvests is an agreement acceptance: it stores
- * the caller's user agent and IP fingerprint. A new payout destination is
+ * the caller's user agent and IP fingerprint. Dobolo (reinvest_all) activates
+ * in the same transaction, or stays pending and flagged when a check fails. A new payout destination is
  * encrypted and saved before the choice is recorded.
  */
 export async function submitMaturityInstruction(
@@ -319,9 +320,28 @@ export async function submitMaturityInstruction(
   revalidatePath("/investments");
   revalidatePath("/dashboard");
   revalidatePath("/admin/maturities");
+  const instructionId = typeof data === "string" ? data : null;
+  if (input.choice === "reinvest_all" && instructionId) {
+    const { data: outcome } = await admin
+      .from("maturity_instructions")
+      .select("status,needs_resolution")
+      .eq("id", instructionId)
+      .eq("investor_id", ctx.userId)
+      .maybeSingle();
+    if (outcome?.status === "fulfilled")
+      return ok(
+        "Your reinvestment is active. Your receipt will follow by email.",
+        { instructionId },
+      );
+    if (outcome?.needs_resolution)
+      return ok(
+        "Your choice is recorded, but your reinvestment is not active yet. Our team needs to review it first. You can revise your choice until they begin processing.",
+        { instructionId },
+      );
+  }
   return ok(
     "Your instructions have been recorded. No further action is needed now. You can revise your choice until our team begins processing.",
-    { instructionId: typeof data === "string" ? data : null },
+    { instructionId },
   );
 }
 

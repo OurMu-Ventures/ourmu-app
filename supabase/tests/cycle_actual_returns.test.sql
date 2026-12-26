@@ -215,8 +215,7 @@ select lives_ok($$select pg_temp.submit('17','withdraw_all')$$,'refreshed page r
 -- Fractional-cent profits still settle within placement rules -----------------------------------------
 select lives_ok($$select pg_temp.submit('16','reinvest_all')$$,'reinvest-all accepted for UGX 125,001 at 27.35%');
 select is((select projected_reinvest_ugx from public.maturity_instructions where id=pg_temp.mi('16')),159188.77::numeric,'accepted reinvestment is two-decimal');
-select lives_ok($$select pg_temp.begin('16')$$,'begin fractional reinvestment');
-select is(pg_temp.fulfill('16')->>'fulfilled','true','fractional-cent reinvestment fulfilled, not held');
+select is((select status::text from public.maturity_instructions where id=pg_temp.mi('16')),'fulfilled','fractional-cent reinvestment fulfilled, not held');
 select is((select principal_ugx from public.investments where id=(select fulfilled_investment_id from public.maturity_instructions where id=pg_temp.mi('16'))),159188.77::numeric,'reinvested principal matches accepted amount');
 
 -- Actual-based choices fulfil without redundant confirmation -------------------------------------
@@ -233,8 +232,7 @@ select is((select actual_roi_ugx::numeric(28,2)||'/'||actual_payout_ugx::numeric
 select lives_ok($$select pg_temp.begin('13')$$,'begin custom split');
 select is(pg_temp.fulfill('13',547000)->>'fulfilled','true','matching submitted ROI accepted');
 select is((select actual_payout_ugx::numeric(28,2)||'/'||actual_reinvest_ugx::numeric(28,2) from public.maturity_instructions where id=pg_temp.mi('13')),'547000.00/2000000.00','custom withdrawal honoured exactly');
-select lives_ok($$select pg_temp.begin('11')$$,'begin reinvestment');
-select is(pg_temp.fulfill('11')->>'fulfilled','true','reinvestment fulfilled on the actual rate');
+select is((select status::text from public.maturity_instructions where id=pg_temp.mi('11')),'fulfilled','reinvestment fulfilled on the actual rate');
 select is((select principal_ugx::numeric(28,2) from public.investments where id=(select fulfilled_investment_id from public.maturity_instructions where id=pg_temp.mi('11'))),636750.00::numeric,'reinvested principal includes actual profit');
 
 reset role;
@@ -243,8 +241,9 @@ set local role service_role;
 -- The MCP write checks the previewed instruction under the same lock as the web write.
 create function pg_temp.confirmed_choice(p_expected jsonb) returns uuid language sql as $$
   select public.submit_confirmed_maturity_instruction(
-    'ca000000-0000-4000-8000-000000000002', pg_temp.i('19'), 'reinvest_all', pg_temp.c('01'),
-    null, true, false, gen_random_uuid(), 'test-agent', '\x05', p_expected,
+    'ca000000-0000-4000-8000-000000000002', pg_temp.i('19'), 'withdraw_roi_reinvest_principal', pg_temp.c('01'),
+    'ca000000-0000-4000-8000-000000000020', true, true, gen_random_uuid(), 'test-agent', '\x05', p_expected,
+    p_requested_withdrawal_ugx => 273500, p_custom_split => true,
     p_expected_agreement_version_id => 'ca000000-0000-4000-8000-000000000010',
     p_expected_amount_basis => 'actual', p_expected_actual_return_bps => 2735);
 $$;

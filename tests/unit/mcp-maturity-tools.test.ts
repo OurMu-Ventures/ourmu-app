@@ -655,6 +655,40 @@ describe("admin_list_maturity_instructions", () => {
     expect(JSON.stringify(result)).not.toContain("secret");
   });
 
+  it("lets an administrator take over a Dobolo that could not activate by itself", async () => {
+    const { db } = adminDb(
+      [
+        adminRow({
+          status: "requested",
+          choice: "reinvest_all",
+          needs_resolution: true,
+          projected_payout_ugx: 0,
+          projected_reinvest_ugx: 1_300_000,
+          payout_destination_id: null,
+          payout_destinations: null,
+        }),
+      ],
+      [
+        {
+          entity_id: INSTRUCTION,
+          metadata: { reason: "destination capacity exceeded" },
+          created_at: "2026-11-02T08:00:00Z",
+        },
+      ],
+    );
+    const result = await run<{ items: Record<string, unknown>[] }>(
+      "admin_list_maturity_instructions",
+      testContext("admin", { db }),
+      { tab: "reinvestments" },
+    );
+    if (!result.ok) throw new Error(result.message);
+    expect(result.data.items[0]).toMatchObject({
+      badge: "Needs resolution",
+      held_reason: "destination capacity exceeded",
+      available_actions: ["begin_processing"],
+    });
+  });
+
   it("offers nothing for an investment that was reported paid", async () => {
     const row = adminRow({ status: "requested" });
     (row.investments as Record<string, unknown>).payout_basis = "reported_paid";
