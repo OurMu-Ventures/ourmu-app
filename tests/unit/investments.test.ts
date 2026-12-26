@@ -7,6 +7,9 @@ import {
   isPastInvestment,
   maturityProgress,
   pendingReinvestmentCycle,
+  pendingReinvestmentDue,
+  pendingReinvestmentText,
+  reinvestmentLinks,
 } from "@/lib/investments";
 
 const START = "2026-01-01T00:00:00.000Z";
@@ -172,5 +175,67 @@ describe("isPastInvestment", () => {
     ).toBe(true);
     expect(isPastInvestment({ ...base, status: "rejected" })).toBe(true);
     expect(isPastInvestment({ ...base, status: "expired" })).toBe(true);
+  });
+});
+
+describe("pending reinvestment timing", () => {
+  const cycle = {
+    name: "December 2026",
+    maturity_date: "2027-05-31",
+    closes_at: "2026-12-20T20:59:59.999+00:00",
+  };
+
+  it("expects activation by the destination cycle's closing day", () => {
+    const due = pendingReinvestmentDue(cycle, Date.parse("2026-12-20T20:00:00Z"));
+    expect(due).toEqual({ expectedActiveBy: cycle.closes_at, overdue: false });
+    expect(pendingReinvestmentText(cycle, due)).toBe(
+      "Reinvestment pending — December 2026 cycle. Expected to be active by 20 Dec 2026. Expected maturity 31 May 2027. This has not yet become an active investment.",
+    );
+  });
+
+  it("stops promising the date once it has passed", () => {
+    const due = pendingReinvestmentDue(cycle, Date.parse("2026-12-20T21:00:00Z"));
+    expect(due?.overdue).toBe(true);
+    const text = pendingReinvestmentText(cycle, due);
+    expect(text).toContain("It was expected to be active by 20 Dec 2026");
+    expect(text).toContain("community@ourmu.org");
+    expect(text).not.toContain("Expected to be active by");
+  });
+
+  it("states no date when the cycle has none", () => {
+    expect(pendingReinvestmentDue(null)).toBeNull();
+    expect(pendingReinvestmentDue({ closes_at: null })).toBeNull();
+    expect(pendingReinvestmentText(cycle, null)).not.toContain("active by");
+  });
+});
+
+describe("reinvestmentLinks", () => {
+  const june = { id: "june", investment_cycles: { name: "June 2026" } };
+
+  it("reads both directions from the reinvestment receipt", () => {
+    expect(
+      reinvestmentLinks({
+        investment_receipts: { source: "reinvestment", original: june },
+      }),
+    ).toEqual({
+      newDeposit: false,
+      reinvestedFrom: { investmentId: "june", cycleTitle: "June 2026 cycle" },
+      reinvestedInto: null,
+    });
+    expect(
+      reinvestmentLinks({ reinvestment_receipts: [{ created: june }] })
+        .reinvestedInto,
+    ).toEqual({ investmentId: "june", cycleTitle: "June 2026 cycle" });
+  });
+
+  it("guesses nothing for imported or bank-funded records", () => {
+    const none = { newDeposit: false, reinvestedFrom: null, reinvestedInto: null };
+    expect(reinvestmentLinks({})).toEqual(none);
+    expect(
+      reinvestmentLinks({ investment_receipts: { source: "investment_record" } }),
+    ).toEqual(none);
+    expect(
+      reinvestmentLinks({ investment_receipts: { source: "bank_activation" } }),
+    ).toEqual({ ...none, newDeposit: true });
   });
 });

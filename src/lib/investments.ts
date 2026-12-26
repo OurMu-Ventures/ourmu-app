@@ -1,3 +1,5 @@
+import { date } from "@/lib/format";
+
 // Time progress of an investment toward maturity, 0–100.
 // Unlike the legacy app's hardcoded 180-day window, this uses each
 // placement's real start and maturity dates. Matured placements and any
@@ -85,4 +87,83 @@ export function pendingReinvestmentCycle<T>(
     instruction.choice !== "withdraw_all"
     ? (cycle ?? null)
     : null;
+}
+
+export type ReinvestmentDue = { expectedActiveBy: string; overdue: boolean };
+
+// Reinvestments are activated by the day their destination cycle closes. Once
+// that moment passes, the date is reported as missed, never as still expected.
+export function pendingReinvestmentDue(
+  cycle: { closes_at?: string | null } | null | undefined,
+  nowMs = Date.now(),
+): ReinvestmentDue | null {
+  const closes = cycle?.closes_at ? Date.parse(cycle.closes_at) : NaN;
+  if (!cycle?.closes_at || !Number.isFinite(closes)) return null;
+  return { expectedActiveBy: cycle.closes_at, overdue: nowMs > closes };
+}
+
+export function pendingReinvestmentText(
+  cycle: { name: string; maturity_date: string },
+  due: ReinvestmentDue | null | undefined,
+): string {
+  const timing = !due
+    ? ""
+    : due.overdue
+      ? ` It was expected to be active by ${date(due.expectedActiveBy)} and is taking longer than planned. Email community@ourmu.org if you have questions.`
+      : ` Expected to be active by ${date(due.expectedActiveBy)}.`;
+  return `Reinvestment pending — ${investmentCycleTitle(cycle.name)}.${timing} Expected maturity ${date(cycle.maturity_date)}. This has not yet become an active investment.`;
+}
+
+export type LinkedInvestment = { investmentId: string; cycleTitle: string };
+
+type OneOrMany<T> = T | T[] | null | undefined;
+type LinkedInvestmentRow = {
+  id: string;
+  investment_cycles: OneOrMany<{ name: string }>;
+};
+
+function first<T>(value: OneOrMany<T>): T | null {
+  return (Array.isArray(value) ? value[0] : value) ?? null;
+}
+
+function linkedInvestment(
+  row: OneOrMany<LinkedInvestmentRow>,
+): LinkedInvestment | null {
+  const investment = first(row);
+  return investment
+    ? {
+        investmentId: investment.id,
+        cycleTitle: investmentCycleTitle(
+          first(investment.investment_cycles)?.name,
+        ),
+      }
+    : null;
+}
+
+// Both directions come from the reinvestment receipt, which portal and offline
+// reinvestments both issue. Records without one show no link; none is guessed.
+export function reinvestmentLinks(item: {
+  investment_receipts?: OneOrMany<{
+    source: string;
+    original?: OneOrMany<LinkedInvestmentRow>;
+  }>;
+  reinvestment_receipts?: OneOrMany<{
+    created?: OneOrMany<LinkedInvestmentRow>;
+  }>;
+}): {
+  newDeposit: boolean;
+  reinvestedFrom: LinkedInvestment | null;
+  reinvestedInto: LinkedInvestment | null;
+} {
+  const receipt = first(item.investment_receipts);
+  return {
+    newDeposit: receipt?.source === "bank_activation",
+    reinvestedFrom:
+      receipt?.source === "reinvestment"
+        ? linkedInvestment(receipt.original)
+        : null,
+    reinvestedInto: linkedInvestment(
+      first(item.reinvestment_receipts)?.created,
+    ),
+  };
 }

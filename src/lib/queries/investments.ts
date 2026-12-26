@@ -8,6 +8,8 @@ import {
   investmentRecordedDate,
   investmentTitle,
   pendingReinvestmentCycle,
+  pendingReinvestmentDue,
+  reinvestmentLinks,
 } from "@/lib/investments";
 import { investmentStatusLabel } from "@/lib/partner-portfolio";
 
@@ -89,7 +91,7 @@ export async function listPartnerInvestments(
   const { data } = await db
     .from("investments")
     .select(
-      "id,account_id,alias,status,record_origin,import_batch_id,principal_ugx,projected_return_ugx,projected_value_ugx,maturity_date,requested_at,payout_basis,reported_return_ugx,reported_payout_ugx,offline_settlement_id,investment_cycles(name,opens_at,actual_return_bps,legacy_settlement),investment_receipts!investment_receipts_investment_id_fkey(source,transaction_date),maturity_instructions!maturity_instructions_investment_id_fkey(status,choice,investment_cycles!maturity_instructions_target_cycle_id_fkey(name,maturity_date))",
+      "id,account_id,alias,status,record_origin,import_batch_id,principal_ugx,projected_return_ugx,projected_value_ugx,maturity_date,requested_at,payout_basis,reported_return_ugx,reported_payout_ugx,offline_settlement_id,investment_cycles(name,opens_at,actual_return_bps,legacy_settlement),investment_receipts!investment_receipts_investment_id_fkey(source,transaction_date,original:investments!investment_receipts_original_investment_id_fkey(id,investment_cycles(name))),reinvestment_receipts:investment_receipts!investment_receipts_original_investment_id_fkey(created:investments!investment_receipts_investment_id_fkey(id,investment_cycles(name))),maturity_instructions!maturity_instructions_investment_id_fkey(status,choice,investment_cycles!maturity_instructions_target_cycle_id_fkey(name,maturity_date,closes_at))",
     )
     .eq("investor_id", investorId)
     .in("account_id", accountIds)
@@ -109,6 +111,7 @@ export type PartnerInvestmentRow = NonNullable<
 export function placementCardView(
   item: PartnerInvestmentRow,
   accounts: { id: string; name: string }[],
+  nowMs = Date.now(),
 ) {
   const cycle = Array.isArray(item.investment_cycles)
     ? item.investment_cycles[0]
@@ -120,6 +123,10 @@ export function placementCardView(
   );
   const returns = investmentReturnView(item, cycle);
   const defaultTitle = investmentCycleTitle(cycle?.name);
+  const pendingReinvestment = pendingReinvestmentCycle(
+    item.maturity_instructions,
+    item.maturity_instructions?.investment_cycles,
+  );
   return {
     investmentId: item.id,
     accountName: accounts.find((account) => account.id === item.account_id)
@@ -143,10 +150,9 @@ export function placementCardView(
       item.status,
       item.requested_at,
     ),
-    pendingReinvestment: pendingReinvestmentCycle(
-      item.maturity_instructions,
-      item.maturity_instructions?.investment_cycles,
-    ),
+    ...reinvestmentLinks(item),
+    pendingReinvestment,
+    pendingReinvestmentDue: pendingReinvestmentDue(pendingReinvestment, nowMs),
     detailAction: maturityAction,
   };
 }
@@ -242,7 +248,7 @@ export async function getPartnerInvestment(
   const { data } = await db
     .from("investments")
     .select(
-      "id,account_id,alias,status,record_origin,import_batch_id,principal_ugx,projected_return_bps,projected_return_ugx,projected_value_ugx,maturity_date,requested_at,payout_basis,reported_return_ugx,reported_payout_ugx,offline_settlement_id,investment_agreements(id,pdf_status),bank_receipts!bank_receipts_investment_id_fkey(allocation_kind),investment_receipts!investment_receipts_investment_id_fkey(id,receipt_number,pdf_status,source,transaction_date),investment_cycles(name,opens_at,closes_at,actual_return_bps,legacy_settlement)",
+      "id,account_id,alias,status,record_origin,import_batch_id,principal_ugx,projected_return_bps,projected_return_ugx,projected_value_ugx,maturity_date,requested_at,payout_basis,reported_return_ugx,reported_payout_ugx,offline_settlement_id,investment_agreements(id,pdf_status),bank_receipts!bank_receipts_investment_id_fkey(allocation_kind),investment_receipts!investment_receipts_investment_id_fkey(id,receipt_number,pdf_status,source,transaction_date,original:investments!investment_receipts_original_investment_id_fkey(id,investment_cycles(name))),reinvestment_receipts:investment_receipts!investment_receipts_original_investment_id_fkey(created:investments!investment_receipts_investment_id_fkey(id,investment_cycles(name))),investment_cycles(name,opens_at,closes_at,actual_return_bps,legacy_settlement)",
     )
     .eq("id", investmentId)
     .eq("investor_id", investorId)
@@ -315,7 +321,7 @@ export async function getOpenPortalCycle(db: Reader, nowIso: string) {
 export async function getCycleSummary(db: Reader, cycleId: string) {
   const { data } = await db
     .from("investment_cycles")
-    .select("id,name,maturity_date")
+    .select("id,name,maturity_date,closes_at")
     .eq("id", cycleId)
     .maybeSingle();
   return data ?? null;

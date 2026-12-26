@@ -260,3 +260,59 @@ it.each([" November 2026 ", ""])("normalizes pending cycle name %j", (name) => {
       : "Reinvestment pending — OURMU investment.",
   );
 });
+
+describe("where an investment came from and went", () => {
+  it("names and links the matured investment a reinvestment came from", () => {
+    render(
+      <InvestmentCard
+        item={{
+          ...baseItem,
+          recordedDate: { label: "Reinvested", value: "2026-12-25" },
+          reinvestedFrom: { investmentId: "june", cycleTitle: "June 2026 cycle" },
+        }}
+      />,
+    );
+    const link = screen.getByRole("link", { name: "June 2026 cycle" });
+    expect(link).toHaveAttribute("href", "/investments/june");
+    expect(link.closest("p")).toHaveTextContent(
+      "Reinvested from June 2026 cycle · 25 Dec 2026",
+    );
+  });
+
+  it("marks a bank-funded investment as a new deposit", () => {
+    render(
+      <InvestmentCard
+        item={{
+          ...baseItem,
+          newDeposit: true,
+          recordedDate: { label: "Payment received", value: "2026-12-13" },
+        }}
+      />,
+    );
+    expect(
+      screen.getByText("New deposit · Payment received 13 Dec 2026"),
+    ).toBeVisible();
+  });
+
+  it("links a matured investment to the one it became", () => {
+    render(
+      <InvestmentCard
+        item={{
+          ...baseItem,
+          status: "matured",
+          reinvestedInto: { investmentId: "dec", cycleTitle: "December 2026 cycle" },
+        }}
+      />,
+    );
+    const link = screen.getByRole("link", { name: "December 2026 cycle" });
+    expect(link).toHaveAttribute("href", "/investments/dec");
+    expect(link.closest("p")).toHaveTextContent(
+      "Reinvested into December 2026 cycle",
+    );
+  });
+
+  it("claims no origin when none is recorded", () => {
+    render(<InvestmentCard item={baseItem} />);
+    expect(screen.queryByText(/New deposit|Reinvested/)).toBeNull();
+  });
+});
