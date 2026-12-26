@@ -131,6 +131,16 @@ For a requested maturity instruction with a withdrawal amount and no saved desti
 
 The action links an immutable destination and records the authenticated administrator in the audit log. It clears only a documented missing-destination setup hold; unrelated or unexplained holds remain for review. It does not change amounts, transfer money, fulfill the instruction, or activate a reinvestment. Follow the normal processing and fulfillment workflow on the scheduled payout date.
 
+## Dobolo activates on choice
+
+Apply `20261226090000_activate_dobolo_on_choice.sql` before deploying the app change. From then on, a partner who chooses Dobolo (reinvest everything) gets an active placement in the same transaction, before the payout date and without an administrator. The audit log records the partner as the actor.
+
+The settlement checks still run. If one fails (cycle full, over the partner limit, below the minimum, agreement changed, partner not verified), nothing is reinvested: the choice stays requested, the partner can still revise it, and Admin → Maturities → Reinvestments shows **Needs resolution** with the reason. Resolve the cause, then use **Begin processing** and **Review completion**; every check runs again.
+
+Paka Paka, full withdrawals and reinvestments created from a standing authorization still need an administrator. Dobolo requests recorded before the migration are not activated by it: process them as before, or ask the partner to choose again.
+
+Run `npm run db:test:dobolo-races` against the local stack to recheck locking after changes to these functions.
+
 ## Cycle-wide actual returns
 
 Apply migration `20261014150000_cycle_actual_returns.sql` before deploying the admin form, then regenerate types. The migration is additive: projected fields stay unchanged, every existing cycle starts without an actual return, and cycles that already had a fulfilled instruction or a proposed per-investment ROI are flagged `legacy_settlement` so they finish on the old per-investment workflow.
@@ -236,4 +246,4 @@ Use a document or record reference rather than copying private evidence into the
 form. The audit log records the administrator, amount, cycle, agreement version,
 and evidence. This does not replace the destination agreement acceptance or
 complete settlement. Afterwards, use **Review completion → Confirm completion**
-to create the reinvestment through the normal capacity and payout-date checks.
+to create the reinvestment through the normal capacity checks.

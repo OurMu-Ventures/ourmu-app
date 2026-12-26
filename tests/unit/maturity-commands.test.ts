@@ -304,6 +304,33 @@ describe("maturity commands called by an agent", () => {
     expect(createClient).not.toHaveBeenCalled();
   });
 
+  it.each([
+    [{ status: "fulfilled", needs_resolution: false }, /^Your reinvestment is active\./],
+    [{ status: "requested", needs_resolution: true }, /not active yet\. Our team needs to review it/],
+  ])("reports whether a Dobolo activated: %o", async (outcome, message) => {
+    const { db, queries } = recordingDb((query) => {
+      if ("rpc" in query) return { data: INSTRUCTION, error: null };
+      return {
+        data: query.table === "investments" ? maturedInvestment : outcome,
+        error: null,
+      };
+    });
+    const result = await submitMaturityInstructionCommand(
+      testContext("partner", { db }),
+      choice(),
+      expectedState,
+    );
+    expect(result).toMatchObject({
+      ok: true,
+      message: expect.stringMatching(message),
+      data: { instructionId: INSTRUCTION },
+    });
+    expect(filtersOf(queries[1])).toStrictEqual([
+      ["eq", "id", INSTRUCTION],
+      ["eq", "investor_id", PARTNER_ID],
+    ]);
+  });
+
   it("blocks a projected reinvestment before any write", async () => {
     const { db, rpcs } = recordingDb(() => ({
       data: { ...maturedInvestment, investment_cycles: { actual_return_bps: null } },

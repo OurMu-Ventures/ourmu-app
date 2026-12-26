@@ -29,7 +29,7 @@ export const partnerSubmitMaturityChoice = defineToolMeta({
   emailCount: 0,
   title: "Record or revise a maturity choice",
   description:
-    "Records what happens to a matured investment: withdraw, reinvest, or part of each. Read partner_get_investment first: the expected and target values come from it. A choice that reinvests signs the cycle's agreement in the account holder's name; a full withdrawal needs no code.",
+    "Records what happens to a matured investment: withdraw, reinvest, or part of each. Read partner_get_investment first for the expected and target values. A choice that reinvests signs the cycle's agreement in the account holder's name; reinvest_all activates at once and is final.",
   inputSchema: maturityChoiceInput,
 });
 

@@ -280,7 +280,7 @@ export async function getMaturityInstruction(
   const { data } = await db
     .from("maturity_instructions")
     .select(
-      "id,status,choice,amount_basis,requested_withdrawal_ugx,projected_payout_ugx,projected_reinvest_ugx,resolution_notes,proposed_actual_roi_ugx,confirmed_actual_roi_ugx,actual_payout_ugx,actual_reinvest_ugx,actual_roi_ugx,target_cycle_id",
+      "id,status,choice,amount_basis,needs_resolution,requested_withdrawal_ugx,projected_payout_ugx,projected_reinvest_ugx,resolution_notes,proposed_actual_roi_ugx,confirmed_actual_roi_ugx,actual_payout_ugx,actual_reinvest_ugx,actual_roi_ugx,target_cycle_id",
     )
     .eq("investment_id", investmentId)
     .eq("investor_id", investorId)

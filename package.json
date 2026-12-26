@@ -23,6 +23,7 @@
     "release:check": "node scripts/release-check.mjs",
     "db:test:limit-races": "node scripts/test-partner-limit-concurrency.mjs",
     "db:test:actual-return-races": "node scripts/test-cycle-actual-return-races.mjs",
+    "db:test:dobolo-races": "node scripts/test-dobolo-activation-races.mjs",
     "test:mcp-smoke": "node scripts/test-mcp-smoke.mjs"
   },
   "engines": {

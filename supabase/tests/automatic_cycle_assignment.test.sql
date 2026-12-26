@@ -168,8 +168,10 @@ update public.investment_cycles set legacy_settlement=false, actual_return_bps=3
   actual_return_recorded_at=now(), actual_return_recorded_by='a1a1a1a1-a1a1-a1a1-a1a1-a1a1a1a1a1a1'
 where id='e5e5e5e5-e5e5-e5e5-e5e5-e5e5e5e5e5e5';
 select set_config('ourmu.recording_cycle_actual_return', 'off', true);
+-- Records without settling, as choices made before Dobolo activated at once
+-- (see dobolo_activation.test.sql); administrators still fulfil those.
 create function pg_temp.auto_submit(source uuid, expected uuid default 'c3c3c3c3-c3c3-c3c3-c3c3-c3c3c3c3c3c3', accepted boolean default true) returns uuid language sql as $fn$
- select public.submit_maturity_instruction('b2b2b2b2-b2b2-b2b2-b2b2-b2b2b2b2b2b2',source,'reinvest_all','d4d4d4d4-d4d4-d4d4-d4d4-d4d4d4d4d4d4',null,accepted,false,gen_random_uuid(),'test','\x00',null,false,expected,'actual',3000);
+ select private.record_maturity_choice('b2b2b2b2-b2b2-b2b2-b2b2-b2b2b2b2b2b2',source,'reinvest_all','d4d4d4d4-d4d4-d4d4-d4d4-d4d4d4d4d4d4',null,accepted,false,gen_random_uuid(),'test','\x00',null,false,expected,'actual',3000);
 $fn$;
 set local role service_role;
 select throws_ok($$select pg_temp.auto_submit('06060606-0606-0606-0606-060606060606','11111111-1111-1111-1111-111111111111')$$,'23514',null,'stale reinvestment agreement is rejected');

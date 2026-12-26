@@ -67,6 +67,34 @@ describe("automatic reinvestment cycle assignment", () => {
     ).toHaveAttribute("value", "dddddddd-dddd-4ddd-8ddd-dddddddddddd");
   });
 
+  it("says that Dobolo is final and leaves Paka Paka as it was", () => {
+    render(
+      <MaturityInstructionForm
+        {...base}
+        principalUgx={1_000_000}
+        returnUgx={300_000}
+        isRevision
+        assignedCycle={{
+          id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+          name: "October 2026",
+          maturity_date: "2026-10-31",
+          agreement_version_id: "dddddddd-dddd-4ddd-8ddd-dddddddddddd",
+          agreement_title: "Participation Agreement v3",
+        }}
+      />,
+    );
+    fireEvent.click(screen.getByRole("radio", { name: /C. Dobolo/ }));
+    expect(screen.getByText("This is final.").parentElement).toHaveTextContent(
+      /1,300,000\.00 is reinvested as soon as you submit/,
+    );
+    expect(screen.getByRole("button", { name: "Reinvest now" })).toBeVisible();
+    fireEvent.click(screen.getByRole("radio", { name: /Paka Paka/ }));
+    expect(screen.queryByText("This is final.")).toBeNull();
+    expect(
+      screen.getByRole("button", { name: "Revise maturity choice" }),
+    ).toBeVisible();
+  });
+
   it("requires fresh acceptance when the displayed cycle or agreement changes", () => {
     const cycle = {
       id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc",

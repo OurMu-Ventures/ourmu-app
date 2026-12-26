@@ -9,7 +9,8 @@ What the portal emails a partner, and why each event sends one email rather than
 | Partner reserves an investment | Reservation recorded, with payment instructions | No |
 | Admin activates an investment | Investment active, receipt attached | No |
 | Investment matures | Maturity notice with the payout choices | Yes |
-| Partner records or revises a maturity choice | Choice recorded | No |
+| Partner chooses Dobolo (reinvest everything) and it activates | Reinvestment active, receipt attached | No |
+| Partner records or revises any other maturity choice, or a Dobolo is held | Choice recorded | No |
 | Admin needs the partner to confirm or revise | Action needed | Yes |
 | Admin fulfils a maturity instruction with a reinvestment | Reinvestment active, receipt attached | No |
 | Admin fulfils a payout-only instruction | Maturity instruction fulfilled | No |

@@ -350,15 +350,24 @@ export function MaturityInstructionForm({
                 ? ` · matures ${resolvedCycle.maturity_date}`
                 : ""}
             </p>
-            <p className="muted">
-              <small>
-                The cycle is assigned automatically when your choice is
-                recorded. Saving does not reserve capacity; capacity and your
-                cumulative limit are rechecked during processing. If checks
-                fail, your instruction is held for staff resolution and never
-                moved to another cycle.
-              </small>
-            </p>
+            {choice === "reinvest_all" ? (
+              <p className="notice">
+                <strong>This is final.</strong> Your {ugx(total)} is reinvested
+                as soon as you submit, and you cannot change or withdraw it
+                until it matures. If the cycle is full or you are over your
+                limit, nothing is reinvested and our team reviews your choice.
+              </p>
+            ) : (
+              <p className="muted">
+                <small>
+                  The cycle is assigned automatically when your choice is
+                  recorded. Saving does not reserve capacity; capacity and your
+                  cumulative limit are rechecked during processing. If checks
+                  fail, your instruction is held for staff resolution and never
+                  moved to another cycle.
+                </small>
+              </p>
+            )}
             <label className="checkbox">
               <input
                 ref={agreementAcceptance}
@@ -395,7 +404,11 @@ export function MaturityInstructionForm({
         ))}
 
       <ActionButton>
-        {isRevision ? "Revise maturity choice" : "Record maturity choice"}
+        {choice === "reinvest_all"
+          ? "Reinvest now"
+          : isRevision
+            ? "Revise maturity choice"
+            : "Record maturity choice"}
       </ActionButton>
       {!state.ok && <StateMessage state={state} />}
     </form>

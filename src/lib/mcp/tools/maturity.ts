@@ -203,7 +203,7 @@ function instructionView(
           user_agent: item.acceptance_user_agent,
         }
       : null,
-    held_reason: facts.canReopen ? heldReason : null,
+    held_reason: facts.canReopen || facts.heldOnChoice ? heldReason : null,
     resolution_notes: item.resolution_notes,
     fulfilled:
       item.status === "fulfilled"
@@ -379,7 +379,9 @@ export const maturityTools = [
         (instruction
           ? `\n\nIt replaces the choice recorded now: ${maturityChoiceLabel(instruction.choice)} (payout ${ugx(instruction.projected_payout_ugx)}, reinvestment ${ugx(instruction.projected_reinvest_ugx)}).`
           : "\n\nNo choice is recorded for this investment yet.") +
-        "\nThe choice can be revised until our team begins processing.";
+        (input.choice === "reinvest_all"
+          ? "\nThis is final: the reinvestment becomes active at once and cannot be changed or withdrawn until it matures. If a check fails (for example, the cycle is full), nothing is reinvested and our team reviews the choice."
+          : "\nThe choice can be revised until our team begins processing.");
       return ok("Preview.", {
         summary,
         revision: createHash("sha256")

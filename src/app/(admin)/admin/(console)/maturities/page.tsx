@@ -51,7 +51,9 @@ export default async function AdminMaturitiesPage({
       </h1>
       <p className="notice">
         Review each partner choice, verify the revealed payout destination
-        against the external transfer, and approve reinvestments. Settlement
+        against the external transfer, and approve reinvestments. Dobolo
+        (reinvest everything) activates as soon as a partner chooses it; it
+        waits here only when a check failed. Settlement
         uses the actual return recorded for the source cycle on the Cycles
         page and stays blocked until it exists; cycles settled before
         cycle-wide returns keep per-investment ROI entry. Instruction status (requested, processing,
@@ -97,6 +99,7 @@ export default async function AdminMaturitiesPage({
             actualReturn,
             canSaveDestination,
             canBeginProcessing,
+            heldOnChoice,
             canFulfill,
             canRecordInPersonConfirmation,
             canReopen,
@@ -221,6 +224,14 @@ export default async function AdminMaturitiesPage({
                   cycleName={target.name}
                   partnerName={partner?.legal_name ?? "Partner"}
                 />
+              )}
+              {heldOnChoice && (
+                <p className="notice">
+                  Not activated automatically:{" "}
+                  <strong>{heldReason(item.id) ?? "a check failed"}</strong>.
+                  Resolve the cause, then begin processing. The partner can
+                  still revise this choice until you do.
+                </p>
               )}
               {canBeginProcessing && (
                   <form action={beginMaturityProcessing}>

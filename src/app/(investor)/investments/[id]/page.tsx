@@ -441,6 +441,13 @@ export default async function InvestmentPage({
                   ). You can revise it until our team begins processing.
                 </p>
               </div>
+              {instruction.choice === "reinvest_all" &&
+                instruction.needs_resolution && (
+                  <p className="notice">
+                    Your reinvestment is not active yet. Our team needs to
+                    review it first.
+                  </p>
+                )}
               {instruction.resolution_notes && (
                 <p className="notice">
                   Our team asked for a revision:{" "}
@@ -525,7 +532,20 @@ export default async function InvestmentPage({
                 })()}
             </>
           )}
-          {instruction?.status === "fulfilled" && (
+          {instruction?.status === "fulfilled" &&
+            instruction.choice === "reinvest_all" && (
+              <div className="success" role="status">
+                <h3>Your reinvestment is active</h3>
+                <p>
+                  {ugx(instruction.actual_reinvest_ugx ?? 0)} was reinvested:
+                  your principal plus an actual return of{" "}
+                  {ugx(instruction.actual_roi_ugx ?? 0)}. Your receipt is sent
+                  by email.
+                </p>
+              </div>
+            )}
+          {instruction?.status === "fulfilled" &&
+            instruction.choice !== "reinvest_all" && (
             <p className="notice">
               Fulfilled: payout {ugx(instruction.actual_payout_ugx ?? 0)} ·
               reinvestment {ugx(instruction.actual_reinvest_ugx ?? 0)} from an
