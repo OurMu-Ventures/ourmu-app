@@ -37,6 +37,10 @@ import {
   investmentRecordedDate,
   isPastInvestment,
   pendingReinvestmentCycle,
+  pendingReinvestmentDue,
+  reinvestmentLinks,
+  type LinkedInvestment,
+  type ReinvestmentDue,
 } from "@/lib/investments";
 import {
   maturityChoiceLabel,
@@ -150,6 +154,24 @@ function isPast(row: PartnerInvestmentRow) {
   return isPastInvestment(row, row.maturity_instructions?.status);
 }
 
+function linkedItem(link: LinkedInvestment | null) {
+  return link
+    ? { investment_id: link.investmentId, cycle_title: link.cycleTitle }
+    : null;
+}
+
+function pendingItem(
+  cycle: { name: string; maturity_date: string },
+  due: ReinvestmentDue | null,
+) {
+  return {
+    cycle_name: cycle.name,
+    maturity_date: cycle.maturity_date,
+    expected_active_by: due?.expectedActiveBy ?? null,
+    overdue: due?.overdue ?? false,
+  };
+}
+
 /** One placement as its card shows it. */
 function placementItem(row: PartnerInvestmentRow, accounts: Account[]) {
   const card = placementCardView(row, accounts);
@@ -172,8 +194,10 @@ function placementItem(row: PartnerInvestmentRow, accounts: Account[]) {
     maturity_date: card.maturityDate,
     started_at: card.startIso,
     recorded_date: card.recordedDate ?? null,
+    reinvested_from: linkedItem(card.reinvestedFrom),
+    reinvested_into: linkedItem(card.reinvestedInto),
     pending_reinvestment: pending
-      ? { cycle_name: pending.name, maturity_date: pending.maturity_date }
+      ? pendingItem(pending, card.pendingReinvestmentDue)
       : null,
     maturity_choice_available: card.detailAction,
     cancellable: row.status === "reserved",
@@ -346,6 +370,7 @@ export const partnerInvestingTools = [
       const returns = investmentReturnView(data, sourceCycle);
       const cycleTitle = investmentCycleTitle(sourceCycle?.name);
       const pendingCycle = pendingReinvestmentCycle(instruction, recordedCycle);
+      const links = reinvestmentLinks(data);
       const recordedDate = investmentRecordedDate(
         receipt,
         data.status,
@@ -517,11 +542,10 @@ export const partnerInvestingTools = [
           to_account: accountName(entry.to_account_id),
           moved_at: entry.moved_at,
         })),
+        reinvested_from: linkedItem(links.reinvestedFrom),
+        reinvested_into: linkedItem(links.reinvestedInto),
         pending_reinvestment: pendingCycle
-          ? {
-              cycle_name: pendingCycle.name,
-              maturity_date: pendingCycle.maturity_date,
-            }
+          ? pendingItem(pendingCycle, pendingReinvestmentDue(pendingCycle))
           : null,
         reinvested_under_offline_authorization: Boolean(
           data.offline_settlement_id,

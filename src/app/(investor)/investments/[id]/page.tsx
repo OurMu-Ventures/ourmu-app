@@ -37,6 +37,9 @@ import {
   investmentCycleTitle,
   investmentRecordedDate,
   pendingReinvestmentCycle,
+  pendingReinvestmentDue,
+  pendingReinvestmentText,
+  reinvestmentLinks,
 } from "@/lib/investments";
 import {
   getCycleSummary,
@@ -145,6 +148,7 @@ export default async function InvestmentPage({
   const isExpired = data.status === "expired";
   const cycleTitle = investmentCycleTitle(sourceCycle?.name);
   const pendingCycle = pendingReinvestmentCycle(instruction, recordedCycle);
+  const { reinvestedFrom, reinvestedInto } = reinvestmentLinks(data);
   const recordedDate = investmentRecordedDate(
     receipt,
     data.status,
@@ -231,6 +235,28 @@ export default async function InvestmentPage({
         {recordedDate && (
           <p>
             {recordedDate.label}: <strong>{date(recordedDate.value)}</strong>
+          </p>
+        )}
+        {reinvestedFrom && (
+          <p>
+            Reinvested from:{" "}
+            <Link
+              className="text-link"
+              href={`/investments/${reinvestedFrom.investmentId}`}
+            >
+              {reinvestedFrom.cycleTitle}
+            </Link>
+          </p>
+        )}
+        {reinvestedInto && (
+          <p>
+            Reinvested into:{" "}
+            <Link
+              className="text-link"
+              href={`/investments/${reinvestedInto.investmentId}`}
+            >
+              {reinvestedInto.cycleTitle}
+            </Link>
           </p>
         )}
         {sourceCycle?.opens_at && sourceCycle?.closes_at && (
@@ -359,9 +385,10 @@ export default async function InvestmentPage({
       )}
       {pendingCycle && (
         <p className="notice">
-          Reinvestment pending — {investmentCycleTitle(pendingCycle.name)}.
-          Expected maturity {date(pendingCycle.maturity_date)}. This has not yet
-          become an active investment.
+          {pendingReinvestmentText(
+            pendingCycle,
+            pendingReinvestmentDue(pendingCycle),
+          )}
         </p>
       )}
       {data.offline_settlement_id && (

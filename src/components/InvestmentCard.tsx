@@ -6,7 +6,12 @@ import { buttonVariants } from "@/components/ui/button";
 import { LinkStatus } from "@/components/ui/link-status";
 import type { ReturnBasis } from "@/lib/actual-returns";
 import { date, ugx } from "@/lib/format";
-import { investmentCycleTitle, maturityProgress } from "@/lib/investments";
+import {
+  maturityProgress,
+  pendingReinvestmentText,
+  type LinkedInvestment,
+  type ReinvestmentDue,
+} from "@/lib/investments";
 
 export type InvestmentCardData = {
   investmentId: string;
@@ -29,7 +34,11 @@ export type InvestmentCardData = {
   maturityDate: string | null;
   startIso: string | null;
   recordedDate?: { label: string; value: string };
+  newDeposit?: boolean;
+  reinvestedFrom?: LinkedInvestment | null;
+  reinvestedInto?: LinkedInvestment | null;
   pendingReinvestment?: { name: string; maturity_date: string } | null;
+  pendingReinvestmentDue?: ReinvestmentDue | null;
   detailHref: string;
   detailLabel: string;
   detailStatus: string;
@@ -77,7 +86,32 @@ export function InvestmentCard({
           {item.accountName && <p className="muted">Account: {item.accountName}</p>}
           {item.recordedDate && (
             <p className="muted">
-              {item.recordedDate.label} {date(item.recordedDate.value)}
+              {item.newDeposit && "New deposit · "}
+              {item.recordedDate.label}{" "}
+              {item.reinvestedFrom && (
+                <>
+                  from{" "}
+                  <Link
+                    className="text-link"
+                    href={`/investments/${item.reinvestedFrom.investmentId}`}
+                  >
+                    {item.reinvestedFrom.cycleTitle}
+                  </Link>{" "}
+                  ·{" "}
+                </>
+              )}
+              {date(item.recordedDate.value)}
+            </p>
+          )}
+          {item.reinvestedInto && (
+            <p className="muted">
+              Reinvested into{" "}
+              <Link
+                className="text-link"
+                href={`/investments/${item.reinvestedInto.investmentId}`}
+              >
+                {item.reinvestedInto.cycleTitle}
+              </Link>
             </p>
           )}
           <p className="invest-amount">
@@ -94,10 +128,10 @@ export function InvestmentCard({
       </div>
       {item.pendingReinvestment && (
         <p className="notice">
-          Reinvestment pending —{" "}
-          {investmentCycleTitle(item.pendingReinvestment.name)}. Expected
-          maturity {date(item.pendingReinvestment.maturity_date)}. This has not
-          yet become an active investment.
+          {pendingReinvestmentText(
+            item.pendingReinvestment,
+            item.pendingReinvestmentDue,
+          )}
         </p>
       )}
       <div className="invest-stats">
