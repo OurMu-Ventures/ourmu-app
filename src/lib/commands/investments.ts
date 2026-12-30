@@ -222,6 +222,9 @@ export async function activateInvestment(
     p_confirmation: input.confirmation,
     p_admin_aal2: aal2,
     p_request_id: activationRequestId,
+    ...(input.paidBeforeReason
+      ? { p_paid_before_reason: input.paidBeforeReason }
+      : {}),
   });
   if (error) {
     const reason = activationErrorMessage(error);

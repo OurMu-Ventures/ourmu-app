@@ -2942,6 +2942,7 @@ export type Database = {
           p_bank_reference: string
           p_confirmation: string
           p_investment_id: string
+          p_paid_before_reason?: string
           p_received_amount_ugx: number
           p_received_at?: string
           p_received_date: string

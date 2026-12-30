@@ -62,13 +62,13 @@ export const investmentRequestSchema = investmentRequestSchemaForLimit(
 );
 
 export const activationSchema = z.object({
-  investmentId: z.uuid().describe("The pending portal reservation to activate."),
+  investmentId: z.uuid(),
   bankReference: z
     .string()
     .trim()
     .min(3)
     .max(120)
-    .describe("The reference of the verified payment on the bank record."),
+    .describe("The reference on the bank record."),
   receivedAmountUgx: z
     .string()
     .trim()
@@ -77,8 +77,15 @@ export const activationSchema = z.object({
     .describe("The amount received, as digits. Must equal the reserved principal."),
   receivedDate: z.iso
     .date()
-    .describe("The date the payment was received, YYYY-MM-DD, Uganda calendar date."),
-  confirmation: z.literal("ACTIVATE").describe("Type ACTIVATE exactly."),
+    .describe("The Uganda calendar date the payment was received."),
+  paidBeforeReason: z
+    .string()
+    .trim()
+    .min(10)
+    .max(500)
+    .optional()
+    .describe("Only if paid before the reservation date: why. Audited."),
+  confirmation: z.literal("ACTIVATE"),
 });
 
 export const maturityChoiceSchema = z.enum([

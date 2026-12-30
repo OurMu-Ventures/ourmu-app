@@ -6,6 +6,7 @@ import { z } from "zod";
 
 import { ActivationForm, ExpireReservationForm } from "@/components/forms";
 import { requireAdmin } from "@/lib/auth";
+import { kampalaDateOfIso } from "@/lib/cycle-assignment";
 import { date, dateTime, ugx } from "@/lib/format";
 import { investmentStatusLabel } from "@/lib/partner-portfolio";
 import {
@@ -111,8 +112,9 @@ export default async function AdminActivationsPage({
         Confirm the exact amount, a unique bank reference, and the payment
         received date using Uganda’s calendar date, then type ACTIVATE.
         Reservations stay pending until activated, manually expired, or
-        cancelled. Payments must match the reserved cycle. Check for received
-        funds before expiring a reservation.
+        cancelled. Payments must match the reserved cycle. If a partner paid
+        before reserving, enter the real payment date and give the reason. Check
+        for received funds before expiring a reservation.
       </p>
       <p className="muted" aria-live="polite">
         {items.length
@@ -154,6 +156,7 @@ export default async function AdminActivationsPage({
           <ActivationForm
             investmentId={item.id}
             expectedAmount={Number(item.principal_ugx)}
+            reservedOn={kampalaDateOfIso(item.requested_at)}
           />
           <ExpireReservationForm investmentId={item.id} />
         </article>
