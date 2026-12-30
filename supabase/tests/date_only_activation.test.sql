@@ -65,6 +65,28 @@ select lives_ok($$select pg_temp.activate_date(1)$$,'date-only retry remains ide
 select is((select count(*) from public.investment_receipts where investment_id='01010101-0101-4101-8101-000000000001'),1::bigint,'retry does not duplicate receipt');
 select throws_ok($$select pg_temp.activate_date(2,(now() at time zone 'Africa/Kampala')::date+1)$$,'22023','received date cannot be in the future','future day rejected');
 select throws_ok($$select pg_temp.activate_date(2,(now() at time zone 'Africa/Kampala')::date-1)$$,'23514','payment date predates the reservation date; held for staff resolution','previous-day payment rejected');
+-- Paid first, reserved afterwards: allowed only with a reason, real date kept.
+create function pg_temp.activate_paid_before(n integer,days integer,reason text,amount numeric default 125000,at timestamptz default null) returns void language sql as $fn$
+ select public.activate_investment(p_admin_id=>'a1a1a1a1-a1a1-a1a1-a1a1-a1a1a1a1a1a1',p_investment_id=>('01010101-0101-4101-8101-'||lpad(n::text,12,'0'))::uuid,
+  p_bank_reference=>'PAID-BEFORE-'||n,p_received_amount_ugx=>amount,p_received_date=>(now() at time zone 'Africa/Kampala')::date-days,p_confirmation=>'ACTIVATE',
+  p_admin_aal2=>true,p_request_id=>gen_random_uuid(),p_received_at=>at,p_paid_before_reason=>reason);
+$fn$;
+select throws_ok($$select pg_temp.activate_paid_before(4,1,'   ')$$,'23514','payment date predates the reservation date; held for staff resolution','blank reason is no reason');
+select throws_ok($$select pg_temp.activate_paid_before(4,1,'short')$$,'22023','paid-before-reservation reason must be 10 to 500 characters','short reason rejected');
+select throws_ok($$select pg_temp.activate_paid_before(4,1,repeat('x',501))$$,'22023','paid-before-reservation reason must be 10 to 500 characters','long reason rejected');
+select throws_ok($$select pg_temp.activate_paid_before(4,0,'Paid before reserving')$$,'22023','a paid-before-reservation reason applies only to an earlier payment date','reason refused for a same-day payment');
+select throws_ok($$select pg_temp.activate_paid_before(4,1,'Paid before reserving',at=>now()-interval '1 day')$$,'22023','a paid-before-reservation reason applies only to an earlier payment date','timestamp callers cannot use the reason');
+select throws_ok($$select pg_temp.activate_paid_before(4,1,'Paid before reserving',1)$$,'23514','received amount must exactly match expected principal','reason does not relax the amount');
+select throws_ok($$select pg_temp.activate_paid_before(4,11,'Paid before reserving')$$,'23514','no eligible cycle is available for this payment date','reason does not relax the cycle dates');
+select is((select status::text from public.investments where id='01010101-0101-4101-8101-000000000004'),'reserved','refused attempts leave the reservation pending');
+select lives_ok($$select pg_temp.activate_paid_before(4,1,'  Paid before reserving ')$$,'earlier payment activates with a reason');
+select is((select received_date from public.bank_receipts where investment_id='01010101-0101-4101-8101-000000000004'),(now() at time zone 'Africa/Kampala')::date-1,'real payment date kept');
+select is((select transaction_date from public.investment_receipts where investment_id='01010101-0101-4101-8101-000000000004'),(now() at time zone 'Africa/Kampala')::date-1,'partner receipt shows the real payment date');
+select is((select metadata->>'paid_before_reason' from public.audit_events where entity_id='01010101-0101-4101-8101-000000000004' and action='investment.activated'),'Paid before reserving','audit keeps the reason');
+select is((select metadata->>'reservation_date' from public.audit_events where entity_id='01010101-0101-4101-8101-000000000004' and action='investment.activated'),(now() at time zone 'Africa/Kampala')::date::text,'audit keeps the reservation date');
+select ok((select not metadata ? 'paid_before_reservation' from public.audit_events where entity_id='01010101-0101-4101-8101-000000000001' and action='investment.activated'),'ordinary activations are not marked');
+select lives_ok($$select pg_temp.activate_paid_before(4,1,'Paid before reserving')$$,'retry stays idempotent');
+select is((select count(*) from public.investment_receipts where investment_id='01010101-0101-4101-8101-000000000004'),1::bigint,'retry adds no receipt');
 select throws_ok($$select pg_temp.activate_date(2,null)$$,'22023','valid payment received date is required','null date rejected');
 select throws_ok($$select pg_temp.activate_date(2,'infinity'::date)$$,'22023','valid payment received date is required','infinite date rejected');
 select throws_ok($$select pg_temp.activate_date(2,amount=>1)$$,'23514','received amount must exactly match expected principal','amount must match');

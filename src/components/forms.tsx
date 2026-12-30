@@ -35,7 +35,7 @@ import { AmountInput } from "@/components/AmountInput";
 import { StateMessage } from "@/components/StateMessage";
 import { Button } from "@/components/ui/button";
 import { DEFAULT_INVESTMENT_LIMIT_UGX } from "@/lib/investment-limits";
-import { dateTime, ugx, ugxWhole } from "@/lib/format";
+import { date, dateTime, ugx, ugxWhole } from "@/lib/format";
 import {
   AGREEMENT_TEMPLATE,
   AGREEMENT_TITLE,
@@ -523,9 +523,12 @@ export function InvestmentRequestForm({
 export function ActivationForm({
   investmentId,
   expectedAmount,
+  reservedOn,
 }: {
   investmentId: string;
   expectedAmount: number;
+  /** The reservation's Uganda calendar date, YYYY-MM-DD. */
+  reservedOn: string;
 }) {
   const [state, action] = useActionState(
     activateInvestment,
@@ -535,10 +538,13 @@ export function ActivationForm({
     bankReference: "",
     receivedAmountUgx: groupAmount(String(expectedAmount)),
     receivedDate: "",
+    paidBeforeReason: "",
     confirmation: "",
   });
   const changeValue = (name: keyof typeof values, value: string) =>
     setValues((previous) => ({ ...previous, [name]: value }));
+  const paidBefore =
+    values.receivedDate !== "" && values.receivedDate < reservedOn;
   return (
     <form className="form" action={action}>
       <input type="hidden" name="investmentId" value={investmentId} />
@@ -580,6 +586,27 @@ export function ActivationForm({
           using Uganda’s calendar date. No time entry is needed.
         </small>
       </label>
+      {paidBefore && (
+        <label>
+          Why the payment came before the reservation
+          <textarea
+            name="paidBeforeReason"
+            minLength={10}
+            maxLength={500}
+            value={values.paidBeforeReason}
+            onChange={(event) =>
+              changeValue("paidBeforeReason", event.target.value)
+            }
+            required
+          />
+          <small className="muted">
+            This payment is dated before the partner reserved on{" "}
+            {date(reservedOn)}. Keep the real payment date and say how you know
+            it belongs to this reservation. The reason is kept in the audit
+            log.
+          </small>
+        </label>
+      )}
       <label>
         Type ACTIVATE
         <input

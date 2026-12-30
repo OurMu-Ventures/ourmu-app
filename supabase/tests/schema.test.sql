@@ -27,7 +27,7 @@ select has_trigger('public','account_emails','account_emails_guard','account ema
 select has_trigger('public','account_emails','account_emails_delete_guard','primary account email is protected');
 select has_trigger('public','profiles','profiles_sync_account_email','profile emails synchronize into the registry');
 select function_privs_are('public','request_investment',array['uuid','uuid','numeric','uuid','text','bytea','uuid'],'service_role',array['EXECUTE'],'service role alone executes reservation function');
-select function_privs_are('public','activate_investment',array['uuid','uuid','text','numeric','date','text','boolean','uuid','timestamptz'],'service_role',array['EXECUTE'],'service role alone executes activation function');
+select function_privs_are('public','activate_investment',array['uuid','uuid','text','numeric','date','text','boolean','uuid','timestamptz','text'],'service_role',array['EXECUTE'],'service role alone executes activation function');
 select is_empty($$select 1 from information_schema.role_routine_grants where routine_schema='public' and routine_name='activate_investment' and grantee in ('PUBLIC','anon','authenticated')$$,'browser roles cannot activate');
 select is_empty($$select 1 from information_schema.role_routine_grants where routine_schema='public' and routine_name in ('stage_partner_import','accept_partner_import','link_legacy_partner') and grantee in ('PUBLIC','anon','authenticated')$$,'browser roles cannot execute import operations');
 select is_empty($$select 1 from information_schema.role_routine_grants where routine_schema='public' and routine_name='rls_auto_enable' and grantee in ('PUBLIC','anon','authenticated')$$,'browser roles cannot execute the production RLS helper');
@@ -96,7 +96,7 @@ select has_table('public','investment_receipts','investment receipts exist');
 select has_table('public','receipt_counters','receipt counters exist');
 select ok((select relrowsecurity from pg_class where oid = 'public.investment_receipts'::regclass),'receipts RLS enabled');
 select is_empty($$select 1 from information_schema.role_table_grants where table_schema='public' and table_name in ('investment_receipts','receipt_counters') and grantee in ('PUBLIC','anon','authenticated') and privilege_type <> 'SELECT'$$,'browser roles cannot write receipt records');
-select function_privs_are('public','activate_investment',array['uuid','uuid','text','numeric','date','text','boolean','uuid','timestamptz'],'service_role',array['EXECUTE'],'service role alone executes activation function with receipts');
+select function_privs_are('public','activate_investment',array['uuid','uuid','text','numeric','date','text','boolean','uuid','timestamptz','text'],'service_role',array['EXECUTE'],'service role alone executes activation function with receipts');
 select has_trigger('public','investment_receipts','investment_receipts_immutable_guard','issued receipt details are immutable');
 select ok((select not public from storage.buckets where id='receipts'),'receipt bucket is private');
 select function_privs_are('private','allocate_receipt_number',array['boolean'],'service_role',array['EXECUTE'],'service role alone allocates receipt numbers');

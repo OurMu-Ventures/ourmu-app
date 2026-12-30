@@ -3,7 +3,11 @@ const rules: Record<string, string> = {
   "valid payment received date is required":
     "Enter a valid payment received date using Uganda’s calendar date.",
   "payment date predates the reservation date; held for staff resolution":
-    "The payment date is before the reservation date in Uganda. Ask staff to reconcile it; do not change the actual payment date to bypass this check.",
+    "The payment date is before the reservation date in Uganda. If the partner paid first and reserved afterwards, give the reason and try again. Do not change the actual payment date.",
+  "a paid-before-reservation reason applies only to an earlier payment date":
+    "A reason is needed only when the payment date is before the reservation date. Check the date, or leave the reason out.",
+  "paid-before-reservation reason must be 10 to 500 characters":
+    "Give the reason the payment came before the reservation in 10 to 500 characters.",
   "no eligible cycle is available for this payment date":
     "No investment cycle covers this payment date. Ask staff to review the payment record and cycle dates.",
   "multiple eligible cycles match this payment date; held for staff resolution":

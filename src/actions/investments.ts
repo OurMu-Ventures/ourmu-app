@@ -127,13 +127,15 @@ export async function activateInvestment(
     bankReference: formData.get("bankReference"),
     receivedAmountUgx: formData.get("receivedAmountUgx"),
     receivedDate: formData.get("receivedDate"),
+    // Shown only for a payment dated before the reservation.
+    paidBeforeReason: formData.get("paidBeforeReason") ?? undefined,
     confirmation: formData.get("confirmation"),
   });
   if (!parsed.success)
     return {
       ok: false,
       message:
-        "Check the bank receipt details, including the payment received date (Uganda calendar date), and type ACTIVATE exactly.",
+        "Check the bank receipt details, including the payment received date (Uganda calendar date) and any reason asked for (10 to 500 characters), and type ACTIVATE exactly.",
     };
   const result = await activateInvestmentCommand(
     webContext.admin(profile, { createAdminClient, createClient, requestId }),

@@ -106,6 +106,16 @@ describe("activation error reporting action", () => {
     );
     log.mockRestore();
   });
+  it("passes a paid-before reason only when one was given", async () => {
+    const data = form();
+    data.set("paidBeforeReason", " Paid, then reserved ");
+    await expect(activateInvestment(initial, data)).rejects.toThrow("NEXT_REDIRECT");
+    expect(rpc.mock.calls[0][1]).toMatchObject({
+      p_paid_before_reason: "Paid, then reserved",
+    });
+    await expect(activateInvestment(initial, form())).rejects.toThrow("NEXT_REDIRECT");
+    expect(rpc.mock.calls[1][1]).not.toHaveProperty("p_paid_before_reason");
+  });
   it("leaves the successful activation path intact", async () => {
     await expect(activateInvestment(initial, form())).rejects.toThrow(
       "NEXT_REDIRECT:/admin/activations?activated=aaea827d-83cf-407a-a3f4-8a7e91af181f#activation-success",
