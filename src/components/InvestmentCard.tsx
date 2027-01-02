@@ -74,8 +74,18 @@ export function InvestmentCard({
           : "Projected"
         : null;
   const detailAction = Boolean(item.detailAction) && !isPaid;
+  // Finished placements look recessed next to running ones. A matured
+  // placement that is not settled yet keeps a gold cue, so it still stands out.
+  const inactive = isPaid || !["reserved", "active"].includes(item.status);
+  const cardClass = [
+    "card invest-card",
+    inactive && "invest-card-inactive",
+    inactive && detailAction && "invest-card-open",
+  ]
+    .filter(Boolean)
+    .join(" ");
   return (
-    <article className="card invest-card">
+    <article className={cardClass}>
       <div className="invest-head">
         <div>
           <InvestmentAlias

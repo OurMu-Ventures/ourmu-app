@@ -5,6 +5,11 @@ export type MaturityChoice =
   "withdraw_all" | "withdraw_roi_reinvest_principal" | "reinvest_all";
 
 export type MaturityNoticeInput = {
+  partnerName?: string;
+  // The partner's own name for the investment, when they have set one.
+  investmentName?: string;
+  // The portal's default title, e.g. "July 2026 cycle".
+  cycleTitle?: string;
   accountName?: string;
   principalUgx: number;
   projectedReturnUgx: number;
@@ -278,9 +283,13 @@ export function maturityNoticeDetail(input: MaturityNoticeInput): string {
     : input.actualPending
       ? "The actual return for your cycle is pending. You will confirm any revised amounts before anything is paid or reinvested."
       : "The amount actually paid follows the return recorded by the fund, which may differ from this projection.";
+  const identity = [input.investmentName, input.cycleTitle]
+    .filter(Boolean)
+    .join(", ");
   return (
+    `Hello ${input.partnerName?.trim() || "Partner"}. ` +
     (input.accountName ? `Investment account: ${input.accountName}. ` : "") +
-    `Your OURMU investment of ${ugx(input.principalUgx)} matured on ${input.maturityDate} ` +
+    `Your OURMU investment ${identity ? `(${identity}) ` : ""}of ${ugx(input.principalUgx)} matured on ${input.maturityDate} ` +
     `${standing} Payouts are scheduled for ${input.payoutDate}. ` +
     `Record your choice on the investment page: ${maturityChoiceLabel("withdraw_all")} ` +
     `(${ugx(withdrawAll.payoutUgx)} payout). ${maturityChoiceLabel("withdraw_roi_reinvest_principal")} ` +

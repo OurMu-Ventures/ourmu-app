@@ -25,6 +25,8 @@ const state = vi.hoisted(() => ({
   agreementError: null as null | { message: string },
   instruction: null as null | Record<string, unknown>,
   originalCycleName: null as null | string,
+  investment: null as null | Record<string, unknown>,
+  profile: null as null | Record<string, unknown>,
 }));
 
 function handle(table: string, ops: Op[]): { data: unknown; error: unknown } {
@@ -46,6 +48,9 @@ function handle(table: string, ops: Op[]): { data: unknown; error: unknown } {
     return { data: state.emailSettings, error: null };
   if (table === "maturity_instructions")
     return { data: state.instruction, error: null };
+  if (table === "profiles") return { data: state.profile, error: null };
+  if (table === "investments" && state.investment)
+    return { data: state.investment, error: null };
   if (table === "investments")
     return {
       data: state.investmentMissing
@@ -165,6 +170,8 @@ beforeEach(() => {
   state.agreementError = null;
   state.instruction = null;
   state.originalCycleName = null;
+  state.investment = null;
+  state.profile = null;
 });
 
 describe("maturity email routing", () => {
@@ -185,6 +192,83 @@ describe("maturity email routing", () => {
       ],
     ]);
     expect(state.upserts).toHaveLength(0);
+  });
+
+  it.each([
+    ["Land and house", "Jane Partner"],
+    [null, null],
+  ])("sends the notice with investment name %s", async (alias, legalName) => {
+    state.profile = legalName ? { legal_name: legalName } : null;
+    state.investment = {
+      investor_id: "user-1",
+      alias,
+      principal_ugx: 1_000_000,
+      projected_return_ugx: 300_000,
+      projected_return_bps: 3000,
+      projected_value_ugx: 1_300_000,
+      maturity_date: "2026-12-31",
+      payout_basis: "projected",
+      reported_return_ugx: null,
+      reported_payout_ugx: null,
+      investment_accounts: { name: "Main Account" },
+      investment_cycles: {
+        name: "July 2026",
+        actual_return_bps: 2500,
+        legacy_settlement: false,
+      },
+    };
+    await deliverJobEmail(
+      sendEmailJob({
+        template: "maturity_notice",
+        to: "a@example.com",
+        accountEmailId: "e1",
+      }),
+    );
+    const sent = state.send.mock.calls[0] as unknown as [
+      { maturityNotice: Record<string, unknown> },
+    ];
+    expect(sent[0].maturityNotice).toMatchObject({
+      partnerName: legalName ?? undefined,
+      investmentName: alias ?? undefined,
+      cycleTitle: "July 2026 cycle",
+      accountName: "Main Account",
+    });
+  });
+
+  it.each([
+    ["maturity_choice_confirmed", { status: "requested" }],
+    ["maturity_fulfilled", { status: "fulfilled" }],
+    ["maturity_action_needed", { proposed_actual_roi_ugx: 250_000 }],
+    ["maturity_action_needed", { proposed_actual_roi_ugx: -1 }],
+    ["maturity_action_needed", { resolution_notes: "Call us." }],
+    ["maturity_action_needed", {}],
+  ])("names the investment in %s (%o)", async (template, instruction) => {
+    state.investment = {
+      investor_id: "user-1",
+      alias: "Land and house",
+      principal_ugx: 1_000_000,
+      projected_return_ugx: 300_000,
+      projected_return_bps: 3000,
+      projected_value_ugx: 1_300_000,
+      maturity_date: "2026-12-31",
+      payout_basis: "projected",
+      investment_accounts: { name: "Main Account" },
+      investment_cycles: { name: "July 2026", actual_return_bps: 2500 },
+    };
+    state.instruction = {
+      choice: "withdraw_all",
+      projected_payout_ugx: 1_250_000,
+      projected_reinvest_ugx: 0,
+      amount_basis: "actual",
+      ...instruction,
+    };
+    await deliverJobEmail(
+      sendEmailJob({ template, to: "a@example.com", accountEmailId: "e1" }),
+    );
+    const sent = state.send.mock.calls[0] as unknown as [{ detail: string }];
+    expect(sent[0].detail).toMatch(
+      /^Investment: Land and house, July 2026 cycle\. /,
+    );
   });
 
   it("flags a missed team copy when the selected email is removed", async () => {

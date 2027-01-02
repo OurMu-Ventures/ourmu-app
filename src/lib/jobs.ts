@@ -19,6 +19,7 @@ import { buildAgreementPdf } from "@/lib/agreements/pdf";
 import { sendTransactionalEmail, type EmailTemplate } from "@/lib/email/send";
 import { getPublicEnv } from "@/lib/env";
 import { bpsToPercent, date, ugx } from "@/lib/format";
+import { investmentCycleTitle } from "@/lib/investments";
 import {
   safeFulfilledSplits,
   UNAVAILABLE_MATURITY_AMOUNTS,
@@ -1227,7 +1228,7 @@ async function maturityEmailContent(
   const { data: investment, error: investmentError } = await admin
     .from("investments")
     .select(
-      "principal_ugx,projected_return_ugx,projected_return_bps,projected_value_ugx,maturity_date,payout_basis,reported_return_ugx,reported_payout_ugx,investment_accounts(name),investment_cycles(actual_return_bps,legacy_settlement)",
+      "investor_id,alias,principal_ugx,projected_return_ugx,projected_return_bps,projected_value_ugx,maturity_date,payout_basis,reported_return_ugx,reported_payout_ugx,investment_accounts(name),investment_cycles(name,actual_return_bps,legacy_settlement)",
     )
     .eq("id", investmentId)
     .single();
@@ -1258,7 +1259,15 @@ async function maturityEmailContent(
   ) {
     throw new Error("STALE_MATURITY_CONFIRMATION");
   }
+  const investmentName = investment.alias ?? undefined;
+  const cycleName = investment.investment_cycles?.name;
+  const cycleTitle = cycleName ? investmentCycleTitle(cycleName) : undefined;
+  const title = [investmentName, cycleTitle].filter(Boolean).join(", ");
+  // Leads every maturity email, so a partner with several investments knows
+  // which one it is about.
+  const which = title ? `Investment: ${title}. ` : "";
   const basis =
+    which +
     (investment.investment_accounts?.name ? `Investment account: ${investment.investment_accounts.name}. ` : "") +
     `Your OURMU investment of ${ugx(principal)} matured on ${date(investment.maturity_date)} ` +
     (actual
@@ -1269,7 +1278,18 @@ async function maturityEmailContent(
         `${ugx(projectedReturn)} (projected value ${ugx(investment.projected_value_ugx)}). `) +
     `Payouts are scheduled for ${payoutDate}.`;
   if (template === "maturity_notice") {
+    // A missing name only softens the greeting; it must not hold the notice.
+    const { data: profile } = investment.investor_id
+      ? await admin
+          .from("profiles")
+          .select("legal_name")
+          .eq("id", investment.investor_id)
+          .maybeSingle()
+      : { data: null };
     const maturityNotice: MaturityNoticeInput = {
+      partnerName: profile?.legal_name ?? undefined,
+      investmentName,
+      cycleTitle,
       accountName: investment.investment_accounts?.name,
       principalUgx: principal,
       projectedReturnUgx: projectedReturn,
@@ -1315,7 +1335,7 @@ async function maturityEmailContent(
     return {
       actionUrl,
       detail:
-        `Your maturity choice (${maturityChoiceLabel(instruction.choice)}) is recorded: ${instructionBasis} payout ` +
+        `${which}Your maturity choice (${maturityChoiceLabel(instruction.choice)}) is recorded: ${instructionBasis} payout ` +
         `${ugx(instruction.projected_payout_ugx)}, ${instructionBasis} reinvestment ` +
         `${ugx(instruction.projected_reinvest_ugx)}.${cycleSuffix} ${instructionTerms ? `${instructionTerms} ` : ""}You can revise it until our team begins ` +
         `processing. Scheduled payout date: ${payoutDate}.${pendingSuffix}`,
@@ -1325,7 +1345,7 @@ async function maturityEmailContent(
     return {
       actionUrl,
       detail:
-        `Your maturity instruction is fulfilled from an actual return of ` +
+        `${which}Your maturity instruction is fulfilled from an actual return of ` +
         `${ugx(instruction.actual_roi_ugx ?? projectedReturn)}: payout ` +
         `${ugx(instruction.actual_payout_ugx ?? 0)}, reinvestment ` +
         `${ugx(instruction.actual_reinvest_ugx ?? 0)}.`,
@@ -1352,11 +1372,11 @@ async function maturityEmailContent(
               Number(instruction.projected_reinvest_ugx),
           },
     );
-    if (!proposed) return { actionUrl, detail: UNAVAILABLE_MATURITY_AMOUNTS };
+    if (!proposed) return { actionUrl, detail: `${which}${UNAVAILABLE_MATURITY_AMOUNTS}` };
     return {
       actionUrl,
       detail:
-        `The fund recorded an actual return of ${ugx(instruction.proposed_actual_roi_ugx)} ` +
+        `${which}The fund recorded an actual return of ${ugx(instruction.proposed_actual_roi_ugx)} ` +
         `instead of the projected ${ugx(projectedReturn)}. Your updated amounts for ` +
         `(${maturityChoiceLabel(instruction.choice)}): payout ${ugx(proposed.payoutUgx)}, reinvestment ` +
         `${ugx(proposed.reinvestUgx)}. Open your investment to confirm before anything is paid or reinvested.`,
@@ -1366,7 +1386,7 @@ async function maturityEmailContent(
     return {
       actionUrl,
       detail:
-        `Our team needs your input before your maturity choice can proceed: ` +
+        `${which}Our team needs your input before your maturity choice can proceed: ` +
         `${instruction.resolution_notes} Open your investment to revise your choice.`,
     };
   }
