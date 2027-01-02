@@ -78,6 +78,26 @@ describe("InvestmentCard computed-metric hints", () => {
     );
   });
 
+  it.each([
+    ["reserved", false, false, false, false],
+    ["active", false, false, false, false],
+    ["matured", false, true, true, true],
+    ["matured", false, false, true, false],
+    ["matured", true, true, true, false],
+    ["expired", false, false, true, false],
+    ["rejected", false, false, true, false],
+  ])(
+    "styles a %s card (paid: %s, choice open: %s)",
+    (status, isPaid, detailAction, inactive, open) => {
+      render(
+        <InvestmentCard item={{ ...baseItem, status, isPaid, detailAction }} />,
+      );
+      const card = screen.getByRole("article");
+      expect(card.classList.contains("invest-card-inactive")).toBe(inactive);
+      expect(card.classList.contains("invest-card-open")).toBe(open);
+    },
+  );
+
   it("shows principal without a unit count", async () => {
     render(<InvestmentCard item={baseItem} />);
 

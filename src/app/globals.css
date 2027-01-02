@@ -998,6 +998,38 @@ th {
   font-size: 0.88rem;
   font-weight: 800;
 }
+/* Placements that are no longer running: flat and muted beside the raised
+   paper cards. Colours, not opacity, so text keeps a readable contrast. */
+.invest-card-inactive {
+  background: #f0ecdf;
+  box-shadow: none;
+}
+.invest-card-inactive .invest-head h3,
+.invest-card-inactive .invest-amount,
+.invest-card-inactive .invest-stats strong {
+  color: var(--muted);
+}
+.invest-card-inactive .badge {
+  background: #e1e2d8;
+  color: #4c5a55;
+}
+.invest-card-inactive .invest-progress-track {
+  background: #dcd9cb;
+}
+.invest-card-inactive .invest-progress-fill {
+  background: #8b9691;
+}
+.invest-card-inactive .invest-foot a:not(.maturity-action) {
+  color: #7f5a17;
+}
+/* Matured but not settled: the payout choice is still open. */
+.invest-card-open {
+  border-color: var(--gold);
+}
+.invest-card-open .badge {
+  background: #f0d9a4;
+  color: var(--ink);
+}
 .info-hint {
   position: relative;
   display: inline-flex;
